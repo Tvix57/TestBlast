@@ -1,19 +1,19 @@
 import { Board } from './Board';
 import { BoosterRules } from './BoosterRules';
 import { Cell, ICell } from './Cell';
-import { Random } from './Random';
-import { ISuperSpawn } from './TurnResult';
+import { IRandom } from './Random';
+import { ISuperSpawn } from './turn/TurnResult';
 import { TileType } from './Tile';
 
 export class SuperTileSpawner {
-    constructor(private _board: Board, private _rules: BoosterRules) {}
+    constructor(private _board: Board, private _rules: BoosterRules, private _random: IRandom) {}
 
     public PickType(groupSize: number): TileType | null {
         const types = this._rules.GetSpawnTypes(groupSize);
         if (types.length === 0) {
             return null;
         }
-        return types[Random.NextInt(types.length)];
+        return types[this._random.NextInt(types.length)];
     }
 
     public Spawn(row: number, col: number, type: TileType | null): ISuperSpawn | null {

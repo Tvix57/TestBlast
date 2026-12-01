@@ -2,7 +2,7 @@ import { BoosterTargeting, BoosterType } from '../core/BoosterRules';
 import { Cell, ICell } from '../core/Cell';
 import { GameSession } from '../core/GameSession';
 import { GameResult, GameState } from '../core/GameResult';
-import { ITurnResult } from '../core/TurnResult';
+import { ITurnResult } from '../core/turn/TurnResult';
 import { IBoardView } from './IBoardView';
 import { IBoostersView } from './IBoostersView';
 

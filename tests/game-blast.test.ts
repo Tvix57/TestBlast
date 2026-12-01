@@ -1,6 +1,6 @@
 import { GameState, GameResult } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
     checkerboard, countTiles, createGame, expectedPoints, loadGameConfig,
     startWithBoard, withCells

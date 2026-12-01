@@ -1,7 +1,7 @@
-import { ITileMove, ITilePlacement, ITileSpawn } from './Board';
-import { ICell } from './Cell';
-import { GameResult } from './GameResult';
-import { Tile, TileType } from './Tile';
+import { ITileMove, ITilePlacement, ITileSpawn } from '../Board';
+import { ICell } from '../Cell';
+import { GameResult } from '../GameResult';
+import { Tile, TileType } from '../Tile';
 import { TurnStepType } from './TurnStepType';
 
 export interface ISuperSpawn {
@@ -41,9 +41,12 @@ export interface ISwapStep {
 
 export type ITurnStep = IBlastStep | IDropTilesStep | IRefillStep | IShuffleStep | ISwapStep;
 
-export interface ITurnResult {
+export interface ITurnOutcome {
     Steps: ITurnStep[];
     Accepted: boolean;
+}
+
+export interface ITurnResult extends ITurnOutcome {
     Score: number;
     MovesLeft: number;
     TimeLeft: number;

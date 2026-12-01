@@ -1,6 +1,6 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import { checkerboard, createClock, createGame, setBoard, withCells } from './helpers';
 
 const groupOfThree = withCells(checkerboard(), [[4, 3, 'B'], [4, 4, 'B'], [4, 5, 'B']]);
@@ -70,7 +70,7 @@ describe('GameSession: паспорт и состояние матча', () => {
 
     it('Pause до старта и Resume без паузы не меняют состояние', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
 
         game.Pause();
         expect(game.State).toBe(GameState.Waiting);
@@ -87,7 +87,7 @@ describe('GameSession: паспорт и состояние матча', () => {
 
     it('повторная Pause не сдвигает таймер дважды', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
         game.Start();
         clock.advance(10);
 
@@ -123,7 +123,7 @@ describe('GameSession: паспорт и состояние матча', () => {
 
     it('принятый ход возвращает актуальные счёт, ходы и время', () => {
         const clock = createClock();
-        const game = createGame({ movesLimit: 5, timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ movesLimit: 5, timeLimitSeconds: 60, clock: clock.source });
         game.Start();
         clock.advance(12);
         setBoard(game.Board, groupOfThree);

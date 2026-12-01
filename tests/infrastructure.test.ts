@@ -1,8 +1,7 @@
 import { Cell, CeilType } from '../assets/scripts/core/Cell';
 import { AbstractDispatcher, Dispatcher } from '../assets/scripts/core/Dispatcher';
-import { Random } from '../assets/scripts/core/Random';
 import { Tile, TileType } from '../assets/scripts/core/Tile';
-import { randomSeries } from './helpers';
+import { createRandom } from './helpers';
 
 describe('Cell и Tile', () => {
     it('Cell.Create собирает координату и тип, Cell.Same сравнивает по значению', () => {
@@ -120,29 +119,35 @@ describe('Dispatcher', () => {
 
 describe('Random', () => {
     it('Next детерминирован при одинаковом сиде', () => {
-        Random.Reset(123);
-        const first = randomSeries(5);
-        Random.Reset(123);
-        const second = randomSeries(5);
-        expect(first).toEqual(second);
+        const first = createRandom(123);
+        const second = createRandom(123);
+
+        expect(new Array(5).fill(0).map(() => first.Next()))
+            .toEqual(new Array(5).fill(0).map(() => second.Next()));
     });
 
     it('разные сиды дают разные последовательности', () => {
-        Random.Reset(1);
-        const first = Random.Next();
-        Random.Reset(2);
-        expect(first).not.toBe(Random.Next());
+        expect(createRandom(1).Next()).not.toBe(createRandom(2).Next());
+    });
+
+    it('экземпляры независимы: сброс одного не влияет на другой', () => {
+        const first = createRandom(1);
+        const second = createRandom(1);
+        expect(first.Next()).toBe(second.Next());
+
+        first.Reset(2);
+        expect(first.Next()).not.toBe(second.Next());
     });
 
     it('Next всегда в [0, 1), NextInt в [0, max)', () => {
-        Random.Reset(99);
+        const random = createRandom(99);
         for (let i = 0; i < 200; i++) {
-            const value = Random.Next();
+            const value = random.Next();
             expect(value).toBeGreaterThanOrEqual(0);
             expect(value).toBeLessThan(1);
         }
         for (let i = 0; i < 200; i++) {
-            const value = Random.NextInt(7);
+            const value = random.NextInt(7);
             expect(Number.isInteger(value)).toBe(true);
             expect(value).toBeGreaterThanOrEqual(0);
             expect(value).toBeLessThan(7);
@@ -150,36 +155,36 @@ describe('Random', () => {
     });
 
     it('NextInt(0) возвращает 0 и не ломает генератор', () => {
-        Random.Reset(5);
-        expect(Random.NextInt(0)).toBe(0);
-        expect(Random.Next()).toBeGreaterThanOrEqual(0);
+        const random = createRandom(5);
+        expect(random.NextInt(0)).toBe(0);
+        expect(random.Next()).toBeGreaterThanOrEqual(0);
     });
 
     it('Reset перезапускает последовательность с начала', () => {
-        Random.Reset(7);
-        const first = Random.Next();
-        randomSeries(10);
-        Random.Reset(7);
-        expect(Random.Next()).toBe(first);
+        const random = createRandom(7);
+        const first = random.Next();
+        new Array(10).fill(0).forEach(() => random.Next());
+        random.Reset(7);
+        expect(random.Next()).toBe(first);
     });
 
     it('Reset нормализует отрицательный и дробный сид', () => {
-        Random.Reset(12.9);
-        const expected = Random.Next();
+        const random = createRandom(12.9);
+        const expected = random.Next();
 
-        Random.Reset(12);
-        expect(Random.Next()).toBe(expected);
+        random.Reset(12);
+        expect(random.Next()).toBe(expected);
 
-        Random.Reset(-12);
-        expect(Random.Next()).toBe(expected);
+        random.Reset(-12);
+        expect(random.Next()).toBe(expected);
     });
 
     it('Reset с NaN/Infinity не ломает генератор и начинает с состояния 1', () => {
-        Random.Reset(NaN);
-        const fromNaN = Random.Next();
+        const random = createRandom(NaN);
+        const fromNaN = random.Next();
 
-        Random.Reset(Infinity);
-        const fromInfinity = Random.Next();
+        random.Reset(Infinity);
+        const fromInfinity = random.Next();
 
         expect(fromNaN).toBe(fromInfinity);
         expect(fromNaN).toBeGreaterThanOrEqual(0);
@@ -187,11 +192,11 @@ describe('Random', () => {
     });
 
     it('NextInt с неположительным аргументом не двигает последовательность', () => {
-        Random.Reset(5);
-        const expected = Random.Next();
+        const random = createRandom(5);
+        const expected = random.Next();
 
-        Random.Reset(5);
-        expect(Random.NextInt(-9)).toBe(0);
-        expect(Random.Next()).toBe(expected);
+        random.Reset(5);
+        expect(random.NextInt(-9)).toBe(0);
+        expect(random.Next()).toBe(expected);
     });
 });

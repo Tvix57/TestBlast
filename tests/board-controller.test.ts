@@ -1,5 +1,5 @@
 import { TileType } from '../assets/scripts/core/Tile';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import { BoardController } from '../assets/scripts/game/controllers/BoardController';
 import { BoardLayout } from '../assets/scripts/game/layout/BoardLayout';
 import {

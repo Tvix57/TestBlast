@@ -7,9 +7,11 @@ import { COLOR_TILE_TYPES, SUPER_TILE_TYPES, TileType } from './Tile';
 export class ConfigValidator {
     public static ValidateGame(config: IGameConfig): void {
         ConfigValidator.require(config, 'game config');
-        ConfigValidator.requireNumber(config.match, 'match.targetScore', config.match && config.match.targetScore, 1);
-        ConfigValidator.requireNumber(config.match, 'match.movesLimit', config.match && config.match.movesLimit, 0);
-        ConfigValidator.requireNumber(config.match, 'match.timeLimitSeconds', config.match && config.match.timeLimitSeconds, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetScore', config.match && config.match.targetScore, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.movesLimit', config.match && config.match.movesLimit, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.timeLimitSeconds', config.match && config.match.timeLimitSeconds, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetMoves', config.match && config.match.targetMoves, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetTime', config.match && config.match.targetTime, 0);
         ConfigValidator.requireInteger(config.board, 'board.columns', config.board && config.board.columns, 2);
         ConfigValidator.requireInteger(config.board, 'board.rows', config.board && config.board.rows, 2);
         ConfigValidator.requireNumber(config.board, 'board.cellGapRatio', config.board && config.board.cellGapRatio, 0);
@@ -291,6 +293,16 @@ export class ConfigValidator {
 
     private static requireNumber(section: any, name: string, value: number, min: number): void {
         ConfigValidator.require(section, name + ' section');
+        if (typeof value !== 'number' || isNaN(value) || value < min) {
+            throw new Error(name + ' must be a number >= ' + min);
+        }
+    }
+
+    private static requireOptionalNumber(section: any, name: string, value: number, min: number): void {
+        ConfigValidator.require(section, name + ' section');
+        if (value === undefined) {
+            return;
+        }
         if (typeof value !== 'number' || isNaN(value) || value < min) {
             throw new Error(name + ' must be a number >= ' + min);
         }

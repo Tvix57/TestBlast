@@ -4,7 +4,7 @@ import { checkerboard, createClock, createGame, startWithBoard, withCells } from
 describe('Пауза матча', () => {
     it('Pause останавливает таймер, Resume продолжает с того же места', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, movesLimit: 0, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, movesLimit: 0, clock: clock.source });
         game.Start();
         clock.advance(5);
         const remaining = game.Timer.Remaining;
@@ -22,7 +22,7 @@ describe('Пауза матча', () => {
 
     it('пауза по метке окончания: прошедшее вычитается, на паузе время стоит', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
         game.Start();
 
         clock.advance(20);
@@ -56,7 +56,7 @@ describe('Пауза матча', () => {
 
     it('Start снимает паузу у нового матча', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
         game.Start();
         game.Pause();
 

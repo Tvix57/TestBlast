@@ -1,4 +1,4 @@
-import { DefaultSceneLayout, ISceneManager, SceneType } from './ISceneManager';
+import { ISceneManager, SceneLayouts, SceneType } from './ISceneManager';
 import { NodeUtil } from '../ui/NodeUtil';
 
 const { ccclass, property } = cc._decorator;
@@ -18,7 +18,7 @@ export class SceneManagerComponent extends cc.Component implements ISceneManager
     public startScene: SceneType = SceneType.MainScene;
 
     @property({ type: cc.Integer, visible: true })
-    public startLayout: number = DefaultSceneLayout(SceneType.MainScene);
+    public startLayout: number = SceneLayouts.Default(SceneType.MainScene);
 
     private _sceneStack: ISceneEntry[] = [];
 

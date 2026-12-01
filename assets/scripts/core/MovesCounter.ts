@@ -7,6 +7,7 @@ export interface IMovesHandler {
 export class MovesCounter extends AbstractDispatcher<IMovesHandler> {
     private _limit: number = 0;
     private _left: number = 0;
+    private _made: number = 0;
 
     public get IsEnabled(): boolean {
         return this._limit > 0;
@@ -20,9 +21,14 @@ export class MovesCounter extends AbstractDispatcher<IMovesHandler> {
         return this._left;
     }
 
+    public get Made(): number {
+        return this._made;
+    }
+
     public Configure(limit: number): void {
         this._limit = Math.max(0, limit);
         this._left = this._limit;
+        this._made = 0;
         this.post();
     }
 
@@ -31,6 +37,7 @@ export class MovesCounter extends AbstractDispatcher<IMovesHandler> {
     }
 
     public Spend(): void {
+        this._made++;
         if (!this.IsEnabled || this._left <= 0) {
             return;
         }

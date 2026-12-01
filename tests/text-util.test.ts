@@ -1,3 +1,5 @@
+import { GameMode } from '../assets/scripts/core/GameMode';
+import { GAME_MODE_OPTIONS } from '../assets/scripts/game/dialogs/GameModeOptions';
 import { TextUtil } from '../assets/scripts/game/dialogs/TextUtil';
 import { createGame } from './helpers';
 
@@ -29,6 +31,24 @@ describe('TextUtil: правила и склонения из конфигов',
         const game = createGame({ movesLimit: 0, timeLimitSeconds: 0, targetScore: 100 });
 
         expect(TextUtil.BuildRules(game)).not.toContain('Лимиты:');
+    });
+
+    it('для match-3 правила описывают свайп, а не клик по группе', () => {
+        const game = createGame({ targetScore: 500 });
+        const text = TextUtil.BuildRules(game, GameMode.Match3);
+
+        expect(text).toContain('Свайпайте соседние тайлы');
+        expect(text).toContain('Собирайте линии из ' + game.Config.board.minGroupSize + '+ тайлов');
+        expect(text).not.toContain('Жмите на группу');
+    });
+
+    it('подсказка меню собирается из каталога режимов', () => {
+        const hint = TextUtil.BuildModeHint(GAME_MODE_OPTIONS);
+
+        expect(hint).toContain('Выберите режим игры');
+        GAME_MODE_OPTIONS.forEach((option) => {
+            expect(hint).toContain(option.Title + ' — ' + option.Description);
+        });
     });
 
     it('Plural покрывает 11–14 и нули', () => {

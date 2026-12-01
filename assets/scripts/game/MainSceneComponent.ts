@@ -16,6 +16,9 @@ export class MainSceneComponent extends cc.Component {
     @property({ type: BoostersView, visible: true })
     public boostersView!: BoostersView;
 
+    @property({ type: cc.Button, visible: true })
+    public pauseButton!: cc.Button;
+
     private _sceneController: MainSceneController = null;
 
     protected onLoad(): void {
@@ -23,6 +26,7 @@ export class MainSceneComponent extends cc.Component {
             Schedule: (callback: () => void, intervalSeconds: number) => this.schedule(callback, intervalSeconds),
             Unschedule: (callback: () => void) => this.unschedule(callback)
         }, this.boostersView);
+        this.pauseButton.node.on('click', this.onPauseClick, this);
         this._sceneController.Start();
     }
 
@@ -39,9 +43,16 @@ export class MainSceneComponent extends cc.Component {
     }
 
     protected onDestroy(): void {
+        this.pauseButton.node.off('click', this.onPauseClick, this);
         if (this._sceneController) {
             this._sceneController.Dispose();
             this._sceneController = null;
+        }
+    }
+
+    private onPauseClick(): void {
+        if (this._sceneController) {
+            this._sceneController.OpenPauseDialog();
         }
     }
 

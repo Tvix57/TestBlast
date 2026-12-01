@@ -1,7 +1,7 @@
 import { BoosterType } from '../assets/scripts/core/BoosterRules';
 import { GameResult } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
     checkerboard, createGame, expectedChainPoints, expectedPoints, loadGameConfig, startWithBoard, withCells
 } from './helpers';
@@ -57,7 +57,7 @@ describe('Golden: сценарии хода', () => {
         expect(result.Steps.slice(0, 3).map((step) => step.Type)).toEqual([
             TurnStepType.Blast, TurnStepType.DropTiles, TurnStepType.Refill
         ]);
-        const points = 25 * game.BoosterConfig.boosters.filter((item) => item.type === BoosterType.Bomb)[0]
+        const points = 25 * game.Rules.Config.boosters.filter((item) => item.type === BoosterType.Bomb)[0]
             .effect.scorePerTile;
         expect(game.Score.Get()).toBe(points);
         expect(game.Boosters.GetCount(BoosterType.Bomb)).toBe(2);

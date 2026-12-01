@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { DefaultSceneLayout, SceneType } from '../assets/scripts/game/scenes/ISceneManager';
+import { SceneLayouts, SceneType } from '../assets/scripts/game/scenes/ISceneManager';
 import {
     ASSETS_DIR, collectAssetUuids, collectScriptClasses, getAssetFiles,
     getAssetMetaFiles, readJson, serializedAssetTargets
@@ -80,7 +80,8 @@ describe('Сгенерированные ассеты', () => {
             'game/dialogs/DialogManagerComponent.ts', 'game/scenes/SceneManagerComponent.ts',
             'game/BoardView.ts', 'game/views/HudView.ts',
             'game/views/BoostersView.ts', 'game/views/BoosterButtonView.ts',
-            'game/TileView.ts', 'game/dialogs/StartDialogView.ts', 'game/dialogs/EndDialogView.ts'
+            'game/TileView.ts', 'game/dialogs/StartDialogView.ts', 'game/dialogs/EndDialogView.ts',
+            'game/dialogs/MainMenuDialogView.ts', 'game/dialogs/PauseDialogView.ts'
         ].forEach((expected) => expect(Array.from(attached)).toContain(expected));
     });
 
@@ -89,7 +90,9 @@ describe('Сгенерированные ассеты', () => {
             'Tile.prefab': 'game/TileView.ts',
             'BoosterButton.prefab': 'game/views/BoosterButtonView.ts',
             'StartDialog.prefab': 'game/dialogs/StartDialogView.ts',
-            'EndDialog.prefab': 'game/dialogs/EndDialogView.ts'
+            'EndDialog.prefab': 'game/dialogs/EndDialogView.ts',
+            'MainMenuDialog.prefab': 'game/dialogs/MainMenuDialogView.ts',
+            'PauseDialog.prefab': 'game/dialogs/PauseDialogView.ts'
         };
         Object.keys(expected).forEach((prefab) => {
             const data = readJson(path.join(ASSETS, 'prefabs', prefab));
@@ -99,6 +102,43 @@ describe('Сгенерированные ассеты', () => {
             expect(attached).toContain(expected[prefab]);
         });
     });
+    it('у диалогов есть кнопка выхода в меню, а на MainScene — кнопка паузы', () => {
+        const readPrefab = (name: string): any => readJson(path.join(ASSETS, 'prefabs', name));
+
+        const start = readPrefab('StartDialog.prefab');
+        const startView = start.find((object: any) => object.playButton);
+        expect(start[startView.menuButton.__id__].__type__).toBe('cc.Button');
+        expect(start[startView.menuLabel.__id__].__type__).toBe('cc.Label');
+
+        const end = readPrefab('EndDialog.prefab');
+        const endView = end.find((object: any) => object.restartButton);
+        expect(end[endView.menuButton.__id__].__type__).toBe('cc.Button');
+        expect(end[endView.menuLabel.__id__].__type__).toBe('cc.Label');
+
+        const pause = readPrefab('PauseDialog.prefab');
+        const pauseView = pause.find((object: any) => object.resumeButton);
+        expect(pause[pauseView.resumeButton.__id__].__type__).toBe('cc.Button');
+        expect(pause[pauseView.menuButton.__id__].__type__).toBe('cc.Button');
+
+        const menu = readPrefab('MainMenuDialog.prefab');
+        const menuView = menu.find((object: any) => object.blastButton);
+        expect(menu[menuView.blastButton.__id__].__type__).toBe('cc.Button');
+        expect(menu[menuView.match3Button.__id__].__type__).toBe('cc.Button');
+        expect(menuView.blastButton.__id__).not.toBe(menuView.match3Button.__id__);
+
+        const scenePrefab = readPrefab('MainScene.prefab');
+        const sceneView = scenePrefab.find((object: any) => object.boardView && object.boostersView);
+        expect(sceneView.pauseButton).toBeTruthy();
+        const pauseComponent = scenePrefab[sceneView.pauseButton.__id__];
+        expect(pauseComponent.__type__).toBe('cc.Button');
+        const pauseNode = pauseComponent.node.__id__;
+        expect(pauseNode).toBeTruthy();
+        // Кнопка должна быть обычной нодой MainScene, а не ребёнком вложенного BoardZone-префаба.
+        const root = scenePrefab.find((object: any) => object.__type__ === 'cc.Node' && object._parent === null);
+        expect(root._children.map((child: any) => child.__id__)).toContain(pauseNode);
+    });
+
+
 
     it('отступы поля заданы cc.Widget в префабе BoardZone, а не в коде', () => {
         const data = readJson(path.join(ASSETS, 'prefabs', 'BoardZone.prefab'));
@@ -235,7 +275,7 @@ describe('Сгенерированные ассеты', () => {
         const manager = scene.find((object: any) => Array.isArray(object.dialogPrefabs));
 
         expect(manager).toBeTruthy();
-        expect(manager.dialogPrefabs.length).toBe(2);
+        expect(manager.dialogPrefabs.length).toBe(4);
         manager.dialogPrefabs.forEach((reference: any) => {
             expect(uuids.has(reference.__uuid__)).toBe(true);
         });
@@ -247,7 +287,7 @@ describe('Сгенерированные ассеты', () => {
 
         expect(manager).toBeTruthy();
         expect(manager.scenePrefabs.length).toBe(1);
-        expect(manager.startLayout).toBe(DefaultSceneLayout(SceneType.MainScene));
+        expect(manager.startLayout).toBe(SceneLayouts.Default(SceneType.MainScene));
         manager.scenePrefabs.forEach((reference: any) => {
             expect(uuids.has(reference.__uuid__)).toBe(true);
         });

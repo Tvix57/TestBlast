@@ -55,4 +55,22 @@ describe('DialogView: порядок подтверждения и закрыт�
         expect(view.node.active).toBe(false);
         expect(order).toEqual(['confirm']);
     });
+
+    it('выход в меню — такое же одноразовое действие после закрытия', () => {
+        const view = createView();
+        const order: string[] = [];
+        view.SetOnMenu(() => order.push('menu'));
+        view.SetOnCloseRequest((onClosed) => {
+            order.push('close');
+            if (onClosed) {
+                onClosed();
+            }
+        });
+        view.SetOpenInfo(DialogType.PauseDialog, {});
+
+        view.onMenuClick();
+        view.onMenuClick();
+
+        expect(order).toEqual(['close', 'menu']);
+    });
 });

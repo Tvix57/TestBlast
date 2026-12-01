@@ -136,7 +136,11 @@ describe('Валидация конфигов', () => {
 
         const zeroTarget = loadGameConfig();
         zeroTarget.match.targetScore = 0;
-        expect(() => ConfigValidator.ValidateGame(zeroTarget)).toThrow(/targetScore/);
+        expect(() => ConfigValidator.ValidateGame(zeroTarget)).not.toThrow();
+
+        const negativeTarget = loadGameConfig();
+        negativeTarget.match.targetScore = -1;
+        expect(() => ConfigValidator.ValidateGame(negativeTarget)).toThrow(/targetScore/);
 
         const fewColors = loadGameConfig();
         fewColors.board.colors = [TileType.Blue];

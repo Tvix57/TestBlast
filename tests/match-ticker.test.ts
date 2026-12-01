@@ -1,11 +1,11 @@
 import { MatchTimer } from '../assets/scripts/core/MatchTimer';
 import { MatchTicker } from '../assets/scripts/game/controllers/MatchTicker';
-import { createClock, createScheduler } from './helpers';
+import { createClock, createScheduler, modelClock } from './helpers';
 
 describe('MatchTicker: ежесекундный тик таймера матча', () => {
     it('Start ставит тик на секунду и сразу отдаёт время в HUD', () => {
         const clock = createClock();
-        const timer = new MatchTimer(180, clock.now);
+        const timer = new MatchTimer(180, clock.source);
         timer.Start();
         const scheduler = createScheduler();
         const onTime = jest.fn();
@@ -22,7 +22,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
 
     it('каждый тик читает остаток у модели: время идёт', () => {
         const clock = createClock();
-        const timer = new MatchTimer(180, clock.now);
+        const timer = new MatchTimer(180, clock.source);
         timer.Start();
         const scheduler = createScheduler();
         const onTime = jest.fn();
@@ -38,7 +38,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
 
     it('по истечении отдаёт нулевой остаток и сообщает о финале', () => {
         const clock = createClock();
-        const timer = new MatchTimer(180, clock.now);
+        const timer = new MatchTimer(180, clock.source);
         timer.Start();
         const scheduler = createScheduler();
         const onTime = jest.fn();
@@ -56,7 +56,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
 
     it('без лимита времени тик не ставится, время и финал не трогаются', () => {
         const clock = createClock();
-        const timer = new MatchTimer(0, clock.now);
+        const timer = new MatchTimer(0, clock.source);
         timer.Start();
         const scheduler = createScheduler();
         const onTime = jest.fn();
@@ -74,7 +74,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
 
     it('Stop снимает тот же колбэк, который был поставлен', () => {
         const clock = createClock();
-        const timer = new MatchTimer(60, clock.now);
+        const timer = new MatchTimer(60, clock.source);
         timer.Start();
         const scheduler = createScheduler();
         const ticker = new MatchTicker(scheduler, () => timer, () => undefined, () => undefined);
@@ -89,7 +89,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
 
     it('после смены матча читает таймер новой сессии', () => {
         const clock = createClock();
-        const first = new MatchTimer(180, clock.now);
+        const first = new MatchTimer(180, clock.source);
         first.Start();
         let current = first;
         const scheduler = createScheduler();
@@ -98,7 +98,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
         ticker.Start();
 
         const nextClock = createClock();
-        const second = new MatchTimer(10, nextClock.now);
+        const second = new MatchTimer(10, nextClock.source);
         second.Start();
         current = second;
         ticker.Refresh();
@@ -107,7 +107,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
     });
 
     it('повторный Start не создаёт второй таймер', () => {
-        const timer = new MatchTimer(60, () => 0);
+        const timer = new MatchTimer(60, modelClock());
         timer.Start();
         const scheduler = createScheduler();
         const ticker = new MatchTicker(scheduler, () => timer, () => undefined, () => undefined);
@@ -120,7 +120,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
     });
 
     it('повторный Stop снимает таймер один раз', () => {
-        const timer = new MatchTimer(60, () => 0);
+        const timer = new MatchTimer(60, modelClock());
         timer.Start();
         const scheduler = createScheduler();
         const ticker = new MatchTicker(scheduler, () => timer, () => undefined, () => undefined);
@@ -133,7 +133,7 @@ describe('MatchTicker: ежесекундный тик таймера матча
     });
 
     it('после Stop новый Start снова ставит таймер', () => {
-        const timer = new MatchTimer(60, () => 0);
+        const timer = new MatchTimer(60, modelClock());
         timer.Start();
         const scheduler = createScheduler();
         const ticker = new MatchTicker(scheduler, () => timer, () => undefined, () => undefined);

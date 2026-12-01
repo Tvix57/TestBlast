@@ -1,7 +1,7 @@
 import { Board } from '../core/Board';
 import { ICell } from '../core/Cell';
 import { IAnimationConfig } from '../core/Config';
-import { ITurnStep } from '../core/TurnResult';
+import { ITurnStep } from '../core/turn/TurnResult';
 import { BoardController } from './controllers/BoardController';
 import { IBoardStage } from './IBoardStage';
 import { IBoardView } from './IBoardView';

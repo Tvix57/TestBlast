@@ -6,10 +6,13 @@ import { CeilType } from '../assets/scripts/core/Cell';
 import { IBoosterConfigFile, IFieldConfig, IFieldConfigFile, IGameConfig } from '../assets/scripts/core/Config';
 import { FieldLayout, IFieldLayout } from '../assets/scripts/core/FieldLayout';
 import { GameContext } from '../assets/scripts/core/GameContext';
-import { GameLevelBuilder } from '../assets/scripts/core/GameLevelBuilder';
+import { GameLevelBuilder, ILevelSetup } from '../assets/scripts/core/GameLevelBuilder';
+import { GameMode } from '../assets/scripts/core/GameMode';
 import { GameSession } from '../assets/scripts/core/GameSession';
+import { GameSessionBuilder } from '../assets/scripts/core/GameSessionBuilder';
 import { Random } from '../assets/scripts/core/Random';
 import { TileType } from '../assets/scripts/core/Tile';
+import { ITimeSource } from '../assets/scripts/core/TimeSource';
 import { IDialogManager } from '../assets/scripts/game/dialogs/IDialogManager';
 import { IMatchScheduler } from '../assets/scripts/game/controllers/MatchTicker';
 import { ISceneManager, SceneType } from '../assets/scripts/game/scenes/ISceneManager';
@@ -54,11 +57,12 @@ export const SUPERS: { [key: string]: TileType } = {
 };
 
 /** Часы модели по умолчанию: время стоит. Для проверок хода времени используйте `createClock()`. */
-export const modelClock = (): number => 0;
+export const modelClock = (): ITimeSource => ({ Now: () => 0 });
 
 /** Управляемые часы: время двигаем вручную, чтобы проверить метку окончания матча. */
 export interface ITestClock {
     now: () => number;
+    source: ITimeSource;
     advance: (seconds: number) => void;
 }
 
@@ -66,6 +70,7 @@ export function createClock(): ITestClock {
     let current = 0;
     return {
         now: () => current,
+        source: { Now: () => current },
         advance: (seconds: number) => {
             current += seconds * 1000;
         }
@@ -79,9 +84,26 @@ export interface IGameOptions {
     targetScore?: number;
     maxAttempts?: number;
     boosterConfig?: IBoosterConfigFile;
-    clock?: () => number;
+    clock?: ITimeSource;
     /** Конфиг поля: по умолчанию берётся `field-config.json` проекта. */
     field?: IFieldConfig;
+}
+
+/** Собирает сессию через трёхфазный builder так же, как это делает `GameSessionFactory`. */
+export function buildSession(
+    setup: ILevelSetup,
+    boosterConfig: IBoosterConfigFile = loadBoosterConfig(),
+    time: ITimeSource = modelClock()
+): GameSession {
+    return GameSessionBuilder.Create(GameMode.Blast, setup, time)
+        .addTargetScore(setup.Config.match.targetScore)
+        .addTargetMove(setup.Config.match.targetMoves)
+        .addTargetTime(setup.Config.match.targetTime)
+        .addMoveLimit(setup.Config.match.movesLimit)
+        .addTimeLimit(setup.Config.match.timeLimitSeconds)
+        .addShuffleLimit(setup.Config.shuffle.maxAttempts)
+        .addBoosters(boosterConfig)
+        .build();
 }
 
 export function createGame(options: IGameOptions = {}): GameSession {
@@ -96,11 +118,11 @@ export function createGame(options: IGameOptions = {}): GameSession {
     }
     config.random.baseSeed = options.seed === undefined ? 7 : options.seed;
     applyField(config, options.field === undefined ? loadFieldConfig() : options.field);
-    return GameSession.Create(config, options.boosterConfig || loadBoosterConfig(), {
-        Level: 1,
-        FieldVariant: 0,
-        Seed: config.random.baseSeed
-    }, options.clock || modelClock);
+    return buildSession(
+        { Level: 1, FieldVariant: 0, Seed: config.random.baseSeed, Config: config },
+        options.boosterConfig || loadBoosterConfig(),
+        options.clock || modelClock()
+    );
 }
 
 export function fieldLayout(config: IGameConfig = loadGameConfig(), field: IFieldConfig = loadFieldConfig()): IFieldLayout {
@@ -284,9 +306,15 @@ export function serializedAssetTargets(): string[] {
 
 // --- Хелперы моделей ---
 
+/** Генератор с сидом: экземпляр живёт вместе с доской или сессией. */
+export function createRandom(seed: number = 7): Random {
+    const random = new Random();
+    random.Reset(seed);
+    return random;
+}
+
 export function createBoard(config: IGameConfig, seed: number = 7): Board {
-    Random.Reset(seed);
-    return new Board(config.board);
+    return new Board(config.board, createRandom(seed));
 }
 
 /**
@@ -312,8 +340,7 @@ export function fieldFromMask(mask: string[]): IFieldConfig {
 export function createFieldBoard(lines: string[], seed: number = 7): Board {
     const config = loadGameConfig();
     applyField(config, fieldFromMask(lines));
-    Random.Reset(seed);
-    return new Board(config.board);
+    return new Board(config.board, createRandom(seed));
 }
 
 export function fillColors(repeatChance: number, seed: number): TileType[] {
@@ -339,14 +366,14 @@ export function createBuilder(baseSeed?: number): GameLevelBuilder {
 
 export function createLevelGame(baseSeed: number, level: number, fieldVariant: number): GameSession {
     const setup = createBuilder(baseSeed).Resolve(level, fieldVariant);
-    const game = GameSession.Create(setup.Config, loadBoosterConfig(), setup);
+    const game = buildSession(setup);
     game.Start();
     return game;
 }
 
-export function createTestContext(baseSeed: number = 4242): GameContext {
+export function createTestContext(baseSeed: number = 4242, time?: ITimeSource): GameContext {
     const config = loadGameConfig();
-    return new GameContext(config, loadBoosterConfig(), fieldLayouts(config), baseSeed);
+    return new GameContext(config, loadBoosterConfig(), fieldLayouts(config), baseSeed, time);
 }
 
 // --- Фейки видов и контроллеров ---
@@ -537,7 +564,4 @@ export function fillWithoutGroups(game: GameSession): void {
     }
 }
 
-export function randomSeries(count: number): number[] {
-    return new Array(count).fill(0).map(() => Random.Next());
-}
 

@@ -3,9 +3,12 @@ export interface IDialogView {
     Hide(onHidden?: () => void): void;
 }
 
+/** Индексы должны совпадать с порядком префабов в `DialogManagerComponent.dialogPrefabs`. */
 export enum DialogType {
     StartDialog = 0,
-    EndDialog = 1
+    EndDialog = 1,
+    MainMenuDialog = 2,
+    PauseDialog = 3
 }
 
 export interface IDialogOptions {

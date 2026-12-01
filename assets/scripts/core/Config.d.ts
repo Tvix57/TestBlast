@@ -24,9 +24,11 @@ export interface IFieldConfig extends IFieldDimensions {
 export type IFieldConfigFile = IFieldConfig[];
 
 export interface IMatchConfig {
-    targetScore: number;
-    movesLimit: number;
-    timeLimitSeconds: number;
+    targetTime?: number;
+    targetScore?: number;
+    targetMoves?: number;
+    timeLimitSeconds?: number;
+    movesLimit?: number;
 }
 
 export interface IScoreConfig {

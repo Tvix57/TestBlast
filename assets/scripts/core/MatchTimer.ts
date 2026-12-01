@@ -1,4 +1,5 @@
 import { AbstractDispatcher } from './Dispatcher';
+import { ITimeSource } from './TimeSource';
 
 export interface ITimerHandler {
     OnTimeChanged(remainingSeconds: number, limitSeconds: number): void;
@@ -9,13 +10,13 @@ export class MatchTimer extends AbstractDispatcher<ITimerHandler> {
     private _remaining: number = 0;
     private _running: boolean = false;
     private _endsAtMs: number = 0;
-    private _now: () => number;
+    private _time: ITimeSource;
 
-    constructor(limitSeconds: number, now: () => number = () => Date.now()) {
+    constructor(limitSeconds: number, time: ITimeSource) {
         super();
         this._limit = Math.max(0, limitSeconds);
         this._remaining = this._limit;
-        this._now = now;
+        this._time = time;
     }
 
     public get IsEnabled(): boolean {
@@ -31,7 +32,7 @@ export class MatchTimer extends AbstractDispatcher<ITimerHandler> {
             return 0;
         }
         if (!this._running) {
-            return this._now() + this._remaining * 1000;
+            return this._time.Now() + this._remaining * 1000;
         }
         return this._endsAtMs;
     }
@@ -43,11 +44,18 @@ export class MatchTimer extends AbstractDispatcher<ITimerHandler> {
         if (!this._running) {
             return this._remaining;
         }
-        return Math.max(0, (this._endsAtMs - this._now()) / 1000);
+        return Math.max(0, (this._endsAtMs - this._time.Now()) / 1000);
     }
 
     public get IsExpired(): boolean {
         return this.IsEnabled && this.Remaining <= 0;
+    }
+
+    public get Elapsed(): number {
+        if (!this.IsEnabled) {
+            return 0;
+        }
+        return Math.max(0, this._limit - this.Remaining);
     }
 
     public Configure(limitSeconds: number): void {
@@ -94,7 +102,7 @@ export class MatchTimer extends AbstractDispatcher<ITimerHandler> {
 
     private run(): void {
         this._running = this.IsEnabled && this._remaining > 0;
-        this._endsAtMs = this._running ? this._now() + this._remaining * 1000 : 0;
+        this._endsAtMs = this._running ? this._time.Now() + this._remaining * 1000 : 0;
     }
 
     private post(): void {

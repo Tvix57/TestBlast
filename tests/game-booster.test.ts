@@ -1,6 +1,6 @@
 import { BoosterType } from '../assets/scripts/core/BoosterRules';
-import { IBlastStep } from '../assets/scripts/core/TurnResult';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { IBlastStep } from '../assets/scripts/core/turn/TurnResult';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
     checkerboard, countTiles, createGame, expectedChainPoints, loadBoosterConfig, loadGameConfig,
     startWithBoard, withCells

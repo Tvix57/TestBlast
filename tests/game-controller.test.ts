@@ -112,7 +112,7 @@ describe('GameController: ввод, анимации и финал', () => {
 
     it('ExpireTimer завершает матч поражением и уведомляет сцену один раз', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 1, targetScore: 100000, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 1, targetScore: 100000, clock: clock.source });
         const view = createBoardView();
         const controller = new GameController(game, view, createBoostersView());
         const onFinished = jest.fn();

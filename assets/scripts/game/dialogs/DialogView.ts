@@ -17,11 +17,13 @@ export class DialogView extends cc.Component implements IDialogView {
     private _type: DialogType = DialogType.StartDialog;
     private _options: IDialogOptions = {};
     private _onConfirm: () => void = null;
+    private _onMenu: (() => void) | null = null;
     private _onCloseRequest: ((onClosed?: () => void) => void) | null = null;
     private _handled: boolean = false;
     private _closing: boolean = false;
     private _closeOnBackground: boolean = false;
     private _confirmButton: cc.Button | null = null;
+    private _menuButton: cc.Button | null = null;
 
     protected onLoad(): void {
         if (this.mask) {
@@ -34,6 +36,7 @@ export class DialogView extends cc.Component implements IDialogView {
             this.mask.off(cc.Node.EventType.TOUCH_END, this.onMaskClick, this);
         }
         this.UnbindConfirmButton();
+        this.UnbindMenuButton();
     }
 
     protected BindConfirmButton(button: cc.Button | null): void {
@@ -53,8 +56,29 @@ export class DialogView extends cc.Component implements IDialogView {
         }
     }
 
+    protected BindMenuButton(button: cc.Button | null): void {
+        this.UnbindMenuButton();
+        if (!button || !button.node) {
+            return;
+        }
+        this._menuButton = button;
+        button.node.on('click', this.onMenuClick, this);
+    }
+
+    protected UnbindMenuButton(): void {
+        const button = this._menuButton;
+        this._menuButton = null;
+        if (button && button.node && button.node.isValid) {
+            button.node.off('click', this.onMenuClick, this);
+        }
+    }
+
     protected onConfirmClick(): void {
         this.confirm();
+    }
+
+    protected onMenuClick(): void {
+        this.runAction(this._onMenu);
     }
 
     public get Type(): DialogType {
@@ -75,6 +99,11 @@ export class DialogView extends cc.Component implements IDialogView {
 
     public SetOnConfirm(callback: () => void): void {
         this._onConfirm = callback;
+    }
+
+    /** Выход в главное меню: кнопка есть на стартовом, финальном и паузном диалогах. */
+    public SetOnMenu(callback: (() => void) | null): void {
+        this._onMenu = callback;
     }
 
     public SetOnCloseRequest(callback: (onClosed?: () => void) => void): void {
@@ -153,11 +182,15 @@ export class DialogView extends cc.Component implements IDialogView {
     }
 
     protected confirm(): void {
+        this.runAction(this._onConfirm);
+    }
+
+    /** Одноразовое действие диалога: окно закрывается, затем выполняется колбэк. */
+    protected runAction(callback: (() => void) | null): void {
         if (this._handled) {
             return;
         }
         this._handled = true;
-        const callback = this._onConfirm;
         this.Close(() => {
             if (callback) {
                 callback();

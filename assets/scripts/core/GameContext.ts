@@ -1,21 +1,33 @@
 import { IBoosterConfigFile, IGameConfig } from './Config';
 import { IFieldLayout } from './FieldLayout';
+import { GameMode } from './GameMode';
 import { GameSession } from './GameSession';
-import { ILevelSetup, GameLevelBuilder } from './GameLevelBuilder';
+import { GameSessionFactory } from './GameSessionFactory';
+import { GameLevelBuilder } from './GameLevelBuilder';
+import { ITimeSource } from './TimeSource';
 
 export class GameContext {
     private _levelBuilder: GameLevelBuilder;
-    private _boosterConfig: IBoosterConfigFile;
-    private _session: GameSession;
+    private _sessionFactory: GameSessionFactory;
+    private _session: GameSession = null;
 
-    constructor(config: IGameConfig, boosterConfig: IBoosterConfigFile, fields?: IFieldLayout[], baseSeed?: number) {
+    constructor(
+        config: IGameConfig,
+        boosterConfig: IBoosterConfigFile,
+        fields?: IFieldLayout[],
+        baseSeed?: number,
+        time?: ITimeSource
+    ) {
         this._levelBuilder = new GameLevelBuilder(config, baseSeed, fields);
-        this._boosterConfig = boosterConfig;
-        this._session = this.open(1, 0);
+        this._sessionFactory = new GameSessionFactory(this._levelBuilder, boosterConfig, time);
     }
 
     public get Session(): GameSession {
         return this._session;
+    }
+
+    public get HasSession(): boolean {
+        return this._session !== null;
     }
 
     public get LevelBuilder(): GameLevelBuilder {
@@ -26,21 +38,16 @@ export class GameContext {
         return this._levelBuilder.FieldCount;
     }
 
-    public NextLevel(): GameSession {
-        return this.open(this._session.Level + 1, 0);
-    }
-
-    public RestartLevel(): GameSession {
-        return this.open(this._session.Level, this._session.FieldVariant + 1);
-    }
-
-    public LoadField(fieldVariant: number): GameSession {
-        return this.open(this._session.Level, fieldVariant);
-    }
-
-    private open(level: number, fieldVariant: number): GameSession {
-        const setup: ILevelSetup = this._levelBuilder.Resolve(level, fieldVariant);
-        this._session = GameSession.Create(setup.Config, this._boosterConfig, setup);
+    public CreateSession(mode: GameMode, level: number = 1, fieldVariant: number = 0): GameSession {
+        this._session = this._sessionFactory.Create(mode, Math.max(1, level), fieldVariant);
         return this._session;
+    }
+
+    public ReplaceSession(session: GameSession): void {
+        this._session = session;
+    }
+
+    public ClearSession(): void {
+        this._session = null;
     }
 }

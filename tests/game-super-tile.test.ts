@@ -1,7 +1,7 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
-import { IBlastStep } from '../assets/scripts/core/TurnResult';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { IBlastStep } from '../assets/scripts/core/turn/TurnResult';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
     checkerboard, createGame, expectedChainPoints, loadGameConfig, setBoard, startWithBoard, withCells
 } from './helpers';

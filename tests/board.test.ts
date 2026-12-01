@@ -1,4 +1,3 @@
-import { Random } from '../assets/scripts/core/Random';
 import { TileType } from '../assets/scripts/core/Tile';
 import {
     checkerboard, countTiles, createBoard, fillColors, loadGameConfig, setBoard, withCells
@@ -44,10 +43,12 @@ describe('Board: матрица поля', () => {
     });
 
     it('CreateRandomTile детерминирован при одинаковом сиде', () => {
-        const board = createBoard(config, 42);
-        const firstColors = new Array(20).fill('').map(() => board.CreateRandomTile().Type);
-        Random.Reset(42);
-        const secondColors = new Array(20).fill('').map(() => board.CreateRandomTile().Type);
+        const firstBoard = createBoard(config, 42);
+        const firstColors = new Array(20).fill('').map(() => firstBoard.CreateRandomTile().Type);
+
+        const secondBoard = createBoard(config, 42);
+        const secondColors = new Array(20).fill('').map(() => secondBoard.CreateRandomTile().Type);
+
         expect(firstColors).toEqual(secondColors);
     });
 

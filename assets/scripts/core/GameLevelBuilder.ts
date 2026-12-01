@@ -104,7 +104,9 @@ export class GameLevelBuilder {
         return {
             targetScore: GameLevelBuilder.resolveTargetScore(match.targetScore, levels, level),
             movesLimit: GameLevelBuilder.resolveLimit(match.movesLimit, levels.movesPerLevel, levels.movesLimitMin, level),
-            timeLimitSeconds: GameLevelBuilder.resolveLimit(match.timeLimitSeconds, levels.timePerLevel, levels.timeLimitMinSeconds, level)
+            timeLimitSeconds: GameLevelBuilder.resolveLimit(match.timeLimitSeconds, levels.timePerLevel, levels.timeLimitMinSeconds, level),
+            targetMoves: match.targetMoves,
+            targetTime: match.targetTime
         };
     }
 
@@ -123,11 +125,14 @@ export class GameLevelBuilder {
     }
 
     private static resolveTargetScore(base: number, levels: ILevelsConfig, level: number): number {
+        if (base === undefined || base === null || base <= 0) {
+            return 0;
+        }
         return Math.max(1, base + (level - 1) * levels.targetScorePerLevel);
     }
 
     private static resolveLimit(base: number, perLevel: number, min: number, level: number): number {
-        if (base <= 0) {
+        if (base === undefined || base === null || base <= 0) {
             return 0;
         }
         return Math.max(min, base + (level - 1) * perLevel);

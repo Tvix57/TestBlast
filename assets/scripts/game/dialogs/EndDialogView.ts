@@ -30,9 +30,16 @@ export class EndDialogView extends DialogView {
     @property(cc.Button)
     public restartButton: cc.Button = null;
 
+    @property(cc.Label)
+    public menuLabel: cc.Label = null;
+
+    @property(cc.Button)
+    public menuButton: cc.Button = null;
+
     protected onLoad(): void {
         super.onLoad();
         this.BindConfirmButton(this.restartButton);
+        this.BindMenuButton(this.menuButton);
     }
 
     protected onDestroy(): void {
@@ -51,6 +58,9 @@ export class EndDialogView extends DialogView {
         }
         if (this.restartLabel) {
             this.restartLabel.string = 'ЗАНОВО';
+        }
+        if (this.menuLabel) {
+            this.menuLabel.string = 'В ГЛАВНОЕ МЕНЮ';
         }
     }
 
