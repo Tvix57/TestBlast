@@ -21,6 +21,7 @@ export class BoosterInventory extends AbstractDispatcher<IBoosterHandler> {
         return this._counts.get(type) || 0;
     }
 
+    /** Ответ владельца на вопрос «есть ли заряд»: им пользуются `TrySpend` и выбор бустера в сессии. */
     public CanSpend(type: BoosterType): boolean {
         return this.GetCount(type) > 0;
     }

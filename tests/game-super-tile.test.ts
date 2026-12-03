@@ -1,5 +1,6 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import { IBlastStep } from '../assets/scripts/core/turn/TurnResult';
 import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
@@ -84,7 +85,7 @@ describe('Супер-тайлы: активация', () => {
         const game = createGame({ targetScore: 100000 });
         startWithBoard(game, withCells(checkerboard(), [[4, 4, '1']]));
 
-        expect(game.Board.FindGroup(4, 4)).toHaveLength(0);
+        expect(BlastFieldRules.FindGroup(game.Board, 4, 4)).toHaveLength(0);
         expect(game.ClickCell(4, 4).Accepted).toBe(true);
     });
 
@@ -122,7 +123,7 @@ describe('Супер-тайлы: доступность хода', () => {
         expect(game.State).toBe(GameState.Playing);
         expect(result.Result).toBe(GameResult.None);
         expect(result.Steps.map((step) => step.Type)).not.toContain(TurnStepType.Shuffle);
-        expect(game.Board.HasClickableSuper()).toBe(true);
-        expect(game.Board.HasAvailableMove(game.Config.board.minGroupSize)).toBe(true);
+        expect(BlastFieldRules.HasClickableSuper(game.Board)).toBe(true);
+        expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(true);
     });
 });

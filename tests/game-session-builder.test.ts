@@ -4,7 +4,9 @@ import {
     BlastInstructionsFactory, Match3InstructionsFactory,
     MovesGoalInstruction, ScoreGoalInstruction, TimeGoalInstruction
 } from '../assets/scripts/core/gameinstructions/GameInstructions';
-import { GameSessionBuilder } from '../assets/scripts/core/GameSessionBuilder';
+import { GameSession } from '../assets/scripts/core/GameSession';
+import { GameSessionBuilder, IGameSessionBuilder } from '../assets/scripts/core/GameSessionBuilder';
+import { EndlessMatchParts } from '../assets/scripts/core/MatchParts';
 import { createBuilder, createClock } from './helpers';
 
 describe('GameSessionBuilder: трёхфазная сборка сессии', () => {
@@ -115,6 +117,33 @@ describe('GameSessionBuilder: трёхфазная сборка сессии', (
 
     it('Create на неизвестном режиме бросает ошибку вместо тихого отката в Blast', () => {
         expect(() => GameSessionBuilder.Create(99 as GameMode, setup)).toThrow(/Неизвестный режим игры/);
+    });
+
+    it('фабрика следующего матча приходит параметром: NextLevel идёт в неё', () => {
+        const calls: number[][] = [];
+        const nextFactory: IGameSessionBuilder = {
+            CreateLike: (session: GameSession, level: number, fieldVariant: number) => {
+                calls.push([level, fieldVariant]);
+                return session;
+            }
+        };
+        const session = GameSessionBuilder.Create(GameMode.Blast, setup, createClock().source, nextFactory).build();
+
+        const next = session.NextLevel();
+
+        expect(calls).toEqual([[2, 0]]);
+        expect(next).toBe(session);
+    });
+
+    it('части матча приходят параметром и наследуются следующим матчем', () => {
+        const parts = new EndlessMatchParts();
+        const session = GameSessionBuilder.Create(GameMode.Blast, setup, createClock().source, null, parts).build();
+
+        const nextSetup = createBuilder(777).Resolve(2, 0);
+        const next = GameSessionBuilder.CreateLike(session, nextSetup).build();
+
+        expect(session.MatchParts).toBe(parts);
+        expect(next.MatchParts).toBe(parts);
     });
 
     it('CreateLike сохраняет режим и пересобирает цель нового уровня', () => {

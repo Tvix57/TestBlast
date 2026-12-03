@@ -1,4 +1,5 @@
 import { CeilType } from '../assets/scripts/core/Cell';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import { TileType } from '../assets/scripts/core/Tile';
 import { countTiles, createFieldBoard, createGame, fieldFromMask, setBoard } from './helpers';
 
@@ -89,9 +90,9 @@ describe('Board: кастомная форма поля', () => {
         const board = createFieldBoard(['.#.', '###']);
         setBoard(board, ['G#G', '###']);
 
-        expect(board.FindGroup(0, 0)).toHaveLength(1);
-        expect(board.FindGroup(0, 2)).toHaveLength(1);
-        expect(board.HasGroup(2)).toBe(false);
+        expect(BlastFieldRules.FindGroup(board, 0, 0)).toHaveLength(1);
+        expect(BlastFieldRules.FindGroup(board, 0, 2)).toHaveLength(1);
+        expect(BlastFieldRules.HasAvailableMove(board, 2)).toBe(false);
     });
 
     it('Shuffle не трогает заблокированные ячейки и сохраняет набор тайлов', () => {

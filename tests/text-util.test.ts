@@ -1,4 +1,5 @@
 import { GameMode } from '../assets/scripts/core/GameMode';
+import { SpawnShape } from '../assets/scripts/core/SpawnShape';
 import { GAME_MODE_OPTIONS } from '../assets/scripts/game/dialogs/GameModeOptions';
 import { TextUtil } from '../assets/scripts/game/dialogs/TextUtil';
 import { createGame } from './helpers';
@@ -15,11 +16,10 @@ describe('TextUtil: правила и склонения из конфигов',
         expect(TextUtil.BuildRules(many)).toContain('11 ходов и 37 секунд');
     });
 
-    it('берёт порог супер-тайла из spawnRules, а не из литерала', () => {
+    it('берёт порог супер-тайла из правил, а не из литерала', () => {
         const game = createGame({ targetScore: 500 });
         const text = TextUtil.BuildRules(game);
-        const minSuper = game.Rules.Config.superTiles.spawnRules
-            .reduce((min, rule) => Math.min(min, rule.minGroupSize), Infinity);
+        const minSuper = game.Rules.GetMinSpawnSize();
 
         expect(text).toContain('Группа ' + minSuper + '+ оставляет супер-тайл.');
         expect(text).toContain('Уровень ' + game.Level + '.');
@@ -38,8 +38,20 @@ describe('TextUtil: правила и склонения из конфигов',
         const text = TextUtil.BuildRules(game, GameMode.Match3);
 
         expect(text).toContain('Свайпайте соседние тайлы');
+        expect(text).toContain('двумя кликами');
         expect(text).toContain('Собирайте линии из ' + game.Config.board.minGroupSize + '+ тайлов');
+        expect(text).toContain('Линия из ' + game.Rules.GetMinSpawnSize(SpawnShape.Row) + '+ тайлов оставляет супер-тайл.');
+        expect(text).toContain('каскадом');
         expect(text).not.toContain('Жмите на группу');
+    });
+
+    it('для режима вне каталога выводит только общие строки', () => {
+        const game = createGame({ targetScore: 500 });
+        const text = TextUtil.BuildRules(game, 99 as GameMode);
+
+        expect(text).toContain('Уровень ' + game.Level + '.');
+        expect(text).not.toContain('Жмите на группу');
+        expect(text).not.toContain('Свайпайте');
     });
 
     it('подсказка меню собирается из каталога режимов', () => {
@@ -58,5 +70,19 @@ describe('TextUtil: правила и склонения из конфигов',
         expect(TextUtil.Plural(12, 'ход', 'хода', 'ходов')).toBe('ходов');
         expect(TextUtil.Plural(21, 'ход', 'хода', 'ходов')).toBe('ход');
         expect(TextUtil.Plural(22, 'ход', 'хода', 'ходов')).toBe('хода');
+    });
+});
+
+describe('TextUtil: остаток времени в HUD и итогах', () => {
+    it('секунды округляются вверх и дополняются нулём', () => {
+        expect(TextUtil.MmSs(0)).toBe('0:00');
+        expect(TextUtil.MmSs(9)).toBe('0:09');
+        expect(TextUtil.MmSs(59.2)).toBe('1:00');
+        expect(TextUtil.MmSs(65)).toBe('1:05');
+        expect(TextUtil.MmSs(600)).toBe('10:00');
+    });
+
+    it('отрицательный остаток не уходит в минус', () => {
+        expect(TextUtil.MmSs(-12)).toBe('0:00');
     });
 });

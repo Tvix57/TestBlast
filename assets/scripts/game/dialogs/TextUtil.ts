@@ -1,8 +1,25 @@
 import { GameMode } from '../../core/GameMode';
 import { GameSession } from '../../core/GameSession';
-import { IGameModeOption } from './GameModeOptions';
+import { MatchKind } from '../../core/MatchParts';
+import { GameModeOptions } from './GameModeOptions';
+import { MatchKindOptions } from './MatchKindOptions';
 
+/** Пункт меню для текста: заголовок и пояснение, каталог решает, откуда они берутся. */
+export interface ITextOption {
+    Title: string;
+    Description: string;
+}
+
+/** Тексты для видов: форматирование чисел и склонений и сборка правил из каталогов режимов. */
 export class TextUtil {
+    /** Остаток времени как `м:сс`: доли секунды округляются вверх, отрицательное время даёт `0:00`. */
+    public static MmSs(remainingSeconds: number): string {
+        const total = Math.max(0, Math.ceil(remainingSeconds));
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+    }
+
     public static Plural(count: number, one: string, few: string, many: string): string {
         const mod100 = Math.abs(count) % 100;
         const mod10 = mod100 % 10;
@@ -21,8 +38,8 @@ export class TextUtil {
     public static BuildRules(game: GameSession, mode: GameMode = GameMode.Blast): string {
         const lines: string[] = [];
         lines.push('Уровень ' + game.Level + '.');
-        if (game.Config.match.targetScore > 0) {
-            lines.push('Цель: ' + game.Config.match.targetScore + ' очков.');
+        if (game.TargetScore > 0) {
+            lines.push('Цель: ' + game.TargetScore + ' очков.');
         }
 
         const limits = TextUtil.buildLimits(game);
@@ -30,47 +47,50 @@ export class TextUtil {
             lines.push('Лимиты: ' + limits.join(' и ') + '.');
         }
 
-        if (mode === GameMode.Match3) {
-            TextUtil.pushMatch3Rules(game, lines);
-        } else {
-            TextUtil.pushBlastRules(game, lines);
+        TextUtil.pushKindLine(game, lines);
+
+        const option = GameModeOptions.Find(mode);
+        if (option) {
+            option.Rules.Build(game).forEach((line) => lines.push(line));
         }
         return lines.join('\n');
     }
 
-    public static BuildModeHint(options: IGameModeOption[]): string {
-        const lines: string[] = ['Выберите режим игры:'];
+    public static BuildModeHint(options: ITextOption[]): string {
+        return TextUtil.buildHint('Выберите режим игры:', options);
+    }
+
+    /** Подсказка о виде матча: с лимитами конфига или без них. */
+    public static BuildKindHint(options: ITextOption[]): string {
+        return TextUtil.buildHint('Вид матча:', options);
+    }
+
+    private static buildHint(header: string, options: ITextOption[]): string {
+        const lines: string[] = [header];
         options.forEach((option) => {
             lines.push('• ' + option.Title + ' — ' + option.Description);
         });
         return lines.join('\n');
     }
 
-    private static buildLimits(game: GameSession): string[] {
-        const match = game.Config.match;
-        const limits: string[] = [];
-        if (match.movesLimit > 0) {
-            limits.push(match.movesLimit + ' ' + TextUtil.Plural(match.movesLimit, 'ход', 'хода', 'ходов'));
+    /** Бесконечный матч: цель и лимиты не действуют, об этом говорит каталог видов. */
+    private static pushKindLine(game: GameSession, lines: string[]): void {
+        const option = MatchKindOptions.Find(MatchKind.Endless);
+        if (game.IsEndless && option) {
+            lines.push(option.Title + ': ' + option.Description);
         }
-        if (match.timeLimitSeconds > 0) {
-            limits.push(match.timeLimitSeconds + ' '
-                + TextUtil.Plural(match.timeLimitSeconds, 'секунда', 'секунды', 'секунд'));
+    }
+
+    private static buildLimits(game: GameSession): string[] {
+        const match = game.MatchLimits;
+        const limits: string[] = [];
+        if (match.MovesLimit > 0) {
+            limits.push(match.MovesLimit + ' ' + TextUtil.Plural(match.MovesLimit, 'ход', 'хода', 'ходов'));
+        }
+        if (match.TimeLimitSeconds > 0) {
+            limits.push(match.TimeLimitSeconds + ' '
+                + TextUtil.Plural(match.TimeLimitSeconds, 'секунда', 'секунды', 'секунд'));
         }
         return limits;
-    }
-
-    private static pushBlastRules(game: GameSession, lines: string[]): void {
-        lines.push('Жмите на группу из ' + game.Config.board.minGroupSize + '+ тайлов одного цвета.');
-
-        const spawnRules = (game.Rules.Config.superTiles && game.Rules.Config.superTiles.spawnRules) || [];
-        const minSuper = spawnRules.reduce((min, rule) => Math.min(min, rule.minGroupSize), Infinity);
-        if (isFinite(minSuper)) {
-            lines.push('Группа ' + minSuper + '+ оставляет супер-тайл.');
-        }
-    }
-
-    private static pushMatch3Rules(game: GameSession, lines: string[]): void {
-        lines.push('Свайпайте соседние тайлы, чтобы поменять их местами.');
-        lines.push('Собирайте линии из ' + game.Config.board.minGroupSize + '+ тайлов одного цвета.');
     }
 }

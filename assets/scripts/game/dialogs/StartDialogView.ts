@@ -28,11 +28,7 @@ export class StartDialogView extends DialogView {
         this.BindMenuButton(this.menuButton);
     }
 
-    protected onDestroy(): void {
-        super.onDestroy();
-    }
-
-    public SetTexts(title: string, rules: string, buttonTitle: string): void {
+    public SetTexts(title: string, rules: string, buttonTitle: string, menuTitle: string): void {
         if (this.titleLabel) {
             this.titleLabel.string = title;
         }
@@ -43,7 +39,7 @@ export class StartDialogView extends DialogView {
             this.playLabel.string = buttonTitle;
         }
         if (this.menuLabel) {
-            this.menuLabel.string = 'В ГЛАВНОЕ МЕНЮ';
+            this.menuLabel.string = menuTitle;
         }
     }
 }

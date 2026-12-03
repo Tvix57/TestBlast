@@ -125,6 +125,11 @@ describe('Сгенерированные ассеты', () => {
         expect(menu[menuView.blastButton.__id__].__type__).toBe('cc.Button');
         expect(menu[menuView.match3Button.__id__].__type__).toBe('cc.Button');
         expect(menuView.blastButton.__id__).not.toBe(menuView.match3Button.__id__);
+        // Чекбокс вида матча: тумблер и его метка живут в префабе, а не собираются в коде.
+        expect(menu[menuView.endlessToggle.__id__].__type__).toBe('cc.Toggle');
+        expect(menu[menuView.endlessLabel.__id__].__type__).toBe('cc.Label');
+        const toggle = menu[menuView.endlessToggle.__id__];
+        expect(menu[toggle.checkMark.__id__].__type__).toBe('cc.Sprite');
 
         const scenePrefab = readPrefab('MainScene.prefab');
         const sceneView = scenePrefab.find((object: any) => object.boardView && object.boostersView);
@@ -139,6 +144,25 @@ describe('Сгенерированные ассеты', () => {
     });
 
 
+
+    it('шкала таймера подключена к виду в префабе HUD и в его копии из MainScene', () => {
+        ['HudZone.prefab', 'MainScene.prefab'].forEach((prefab) => {
+            const data = readJson(path.join(ASSETS, 'prefabs', prefab));
+            const view = data.find((object: any) => object.timeLabel && object.timerRoot);
+            expect(view).toBeTruthy();
+            expect(view.timeBar).toBeTruthy();
+
+            const bar = data[view.timeBar.__id__];
+            expect(bar.__type__).toBe('cc.ProgressBar');
+            expect(bar.mode).toBe(0);
+            // У `cc.ProgressBar` нет своей графики: полоса растёт из спрайта-заливки.
+            const fill = data[bar.barSprite.__id__];
+            expect(fill.__type__).toBe('cc.Sprite');
+            expect(data[fill.node.__id__]._parent.__id__).toBe(bar.node.__id__);
+            // Шкала живёт внутри узла таймера: скрытый таймер скрывает и шкалу.
+            expect(data[bar.node.__id__]._parent.__id__).toBe(view.timerRoot.__id__);
+        });
+    });
 
     it('отступы поля заданы cc.Widget в префабе BoardZone, а не в коде', () => {
         const data = readJson(path.join(ASSETS, 'prefabs', 'BoardZone.prefab'));

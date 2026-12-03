@@ -21,8 +21,9 @@ function property() {
 class Tween {
     constructor() {
         this._calls = [];
+        this.tos = [];
     }
-    to() { return this; }
+    to(duration, props, options) { this.tos.push({ duration, props, options }); return this; }
     by() { return this; }
     delay() { return this; }
     call(callback) { this._calls.push(callback); return this; }
@@ -39,10 +40,11 @@ Tween.stopAllByTarget = () => undefined;
 global.cc = {
     _decorator: { ccclass, property },
     Component,
-    Node: { EventType: { TOUCH_END: 'touchend' } },
+    Node: { EventType: { TOUCH_START: 'touchstart', TOUCH_MOVE: 'touchmove', TOUCH_END: 'touchend' } },
     Prefab: class Prefab {},
     Label: class Label {},
     Button: class Button {},
+    Toggle: class Toggle {},
     Sprite: class Sprite {},
     SpriteAtlas: class SpriteAtlas {},
     JsonAsset: class JsonAsset {},
@@ -53,6 +55,7 @@ global.cc = {
     warn: () => undefined,
     Tween,
     tween: () => new Tween(),
+    instantiate: () => null,
     v3: (x, y, z) => ({ x, y, z })
 };
 

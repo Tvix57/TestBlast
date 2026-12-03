@@ -8,7 +8,7 @@ function createFactory(): GameSessionFactory {
 }
 
 describe('GameSession: инструкции как Processor', () => {
-    it('blast не принимает обмен, match-3 не принимает клик и обмен', () => {
+    it('blast не принимает обмен, match-3 не принимает клик', () => {
         const factory = createFactory();
         const first = Cell.Create(0, 0);
         const second = Cell.Create(0, 1);
@@ -20,7 +20,8 @@ describe('GameSession: инструкции как Processor', () => {
         const match3 = factory.Create(GameMode.Match3, 1, 0);
         match3.Start();
         expect(match3.ClickCell(0, 0).Accepted).toBe(false);
-        expect(match3.SwapCells(first, second).Accepted).toBe(false);
+        /** Свайп match-3 обрабатывает механика режима: далёкую пару она отклоняет. */
+        expect(match3.SwapCells(first, Cell.Create(2, 2)).Accepted).toBe(false);
     });
 
     it('без фабрики переход на новый уровень запрещён', () => {

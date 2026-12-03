@@ -1,4 +1,5 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import {
     checkerboard, colorsOfSeed, countTiles, createClock, createGame, startWithBoard, withCells
 } from './helpers';
@@ -147,7 +148,7 @@ describe('Перезапуск матча', () => {
         for (let seed = 1; seed <= 20; seed++) {
             const game = createGame({ seed });
             game.Start();
-            expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(true);
+            expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(true);
         }
     });
 

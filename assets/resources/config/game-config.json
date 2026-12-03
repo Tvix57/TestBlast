@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "board": {
     "columns": 9,
     "rows": 9,
@@ -36,18 +36,46 @@
     "timeLimitMinSeconds": 90
   },
   "animation": {
-    "swapDuration": 0.18,
-    "fallDuration": 0.26,
-    "fallEasing": "quadIn",
-    "blastDuration": 0.24,
-    "blastScale": 1.3,
-    "blastStagger": 0.02,
-    "spawnDuration": 0.32,
-    "superSpawnDuration": 0.36,
-    "shuffleDuration": 0.45,
-    "invalidShakeDuration": 0.3,
-    "invalidShakeOffset": 8,
-    "boardAppearDuration": 0.25,
-    "boardAppearStagger": 0.012
+    "tiles": {
+      "swapDuration": 0.14,
+      "swapEasing": "quadInOut",
+      "fallDuration": 0.2,
+      "fallEasing": "quadIn",
+      "spawnDuration": 0.24,
+      "spawnEasing": "quadIn",
+      "shuffleDuration": 0.32,
+      "shuffleEasing": "quadInOut"
+    },
+    "blast": {
+      "blastDuration": 0.18,
+      "blastScale": 1.3,
+      "blastStagger": 0.02,
+      "blastChainDelay": 0.03,
+      "blastGrowEasing": "quadOut",
+      "blastShrinkEasing": "quadIn",
+      "superSpawnDuration": 0.26,
+      "superSpawnGrowEasing": "quadOut",
+      "superSpawnShrinkEasing": "quadIn"
+    },
+    "board": {
+      "appearDuration": 0.18,
+      "appearStagger": 0.008,
+      "appearEasing": "backOut",
+      "invalidShakeDuration": 0.3,
+      "invalidShakeOffset": 8
+    },
+    "hud": {
+      "tickSeconds": 0,
+      "scoreGainDuration": 0.45,
+      "scoreGainRise": 48,
+      "scoreGainFontSize": 28
+    },
+    "dialogs": {
+      "maskFade": 0.18,
+      "openDuration": 0.22,
+      "openEasing": "backOut",
+      "closeDuration": 0.12,
+      "closeEasing": "quadIn"
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { BoosterRules, BoosterTargeting, BoosterType } from '../assets/scripts/core/BoosterRules';
+import { BoosterRules, BoosterTargeting, BoosterType, SpawnShape } from '../assets/scripts/core/BoosterRules';
 import { TileType } from '../assets/scripts/core/Tile';
 import { loadBoosterConfig } from './helpers';
 
@@ -68,5 +68,52 @@ describe('BoosterRules: супер-тайлы', () => {
 
         expect(rules.GetSuperEffect(TileType.Bomb)).toBeNull();
         expect(rules.GetSpawnTypes(10)).toEqual([]);
+    });
+});
+
+describe('BoosterRules: форма совпадения', () => {
+    it('линия из 4 берёт правило своей формы', () => {
+        const rules = new BoosterRules(loadBoosterConfig());
+
+        expect(rules.GetSpawnTypes(4, SpawnShape.Row)).toEqual([TileType.HorizontalBlast]);
+        expect(rules.GetSpawnTypes(4, SpawnShape.Column)).toEqual([TileType.VerticalBlast]);
+        expect(rules.GetSpawnTypes(4, SpawnShape.Cross)).toEqual([TileType.Bomb]);
+        expect(rules.GetSpawnTypes(4, SpawnShape.Group)).toEqual([]);
+    });
+
+    it('пересечение линий даёт бомбу, а связная группа — нет', () => {
+        const rules = new BoosterRules(loadBoosterConfig());
+
+        expect(rules.GetSpawnTypes(3, SpawnShape.Cross)).toEqual([TileType.Bomb]);
+        expect(rules.GetSpawnTypes(3, SpawnShape.Row)).toEqual([]);
+        expect(rules.GetSpawnTypes(3, SpawnShape.Group)).toEqual([]);
+    });
+
+    it('правило без формы действует для любой формы и побеждает по порогу', () => {
+        const rules = new BoosterRules(loadBoosterConfig());
+
+        expect(rules.GetSpawnTypes(5, SpawnShape.Row)).toEqual([TileType.Bomb]);
+        expect(rules.GetSpawnTypes(5, SpawnShape.Group)).toEqual([TileType.Bomb]);
+        expect(rules.GetSpawnTypes(7, SpawnShape.Group)).toEqual([
+            TileType.HorizontalBlast, TileType.VerticalBlast
+        ]);
+    });
+
+    it('порог подсказки правил считается по форме', () => {
+        const rules = new BoosterRules(loadBoosterConfig());
+
+        expect(rules.GetMinSpawnSize()).toBe(5);
+        expect(rules.GetMinSpawnSize(SpawnShape.Row)).toBe(4);
+        expect(rules.GetMinSpawnSize(SpawnShape.Column)).toBe(4);
+        expect(rules.GetMinSpawnSize(SpawnShape.Cross)).toBe(3);
+    });
+
+    it('форма any в правиле подходит любому совпадению', () => {
+        const config = loadBoosterConfig();
+        config.superTiles.spawnRules = [{ minGroupSize: 4, shape: SpawnShape.Any, types: [TileType.Bomb] }];
+        const rules = new BoosterRules(config);
+
+        expect(rules.GetSpawnTypes(4, SpawnShape.Group)).toEqual([TileType.Bomb]);
+        expect(rules.GetSpawnTypes(4, SpawnShape.Row)).toEqual([TileType.Bomb]);
     });
 });

@@ -10,9 +10,13 @@ import { GameLevelBuilder, ILevelSetup } from '../assets/scripts/core/GameLevelB
 import { GameMode } from '../assets/scripts/core/GameMode';
 import { GameSession } from '../assets/scripts/core/GameSession';
 import { GameSessionBuilder } from '../assets/scripts/core/GameSessionBuilder';
+import { MatchKind, MatchParts } from '../assets/scripts/core/MatchParts';
 import { Random } from '../assets/scripts/core/Random';
 import { TileType } from '../assets/scripts/core/Tile';
 import { ITimeSource } from '../assets/scripts/core/TimeSource';
+import { BoardLayout } from '../assets/scripts/game/layout/BoardLayout';
+import { TileStage } from '../assets/scripts/game/controllers/TileStage';
+import { StepScene } from '../assets/scripts/game/controllers/steps/StepScene';
 import { IDialogManager } from '../assets/scripts/game/dialogs/IDialogManager';
 import { IMatchScheduler } from '../assets/scripts/game/controllers/MatchTicker';
 import { ISceneManager, SceneType } from '../assets/scripts/game/scenes/ISceneManager';
@@ -87,20 +91,27 @@ export interface IGameOptions {
     clock?: ITimeSource;
     /** Конфиг поля: по умолчанию берётся `field-config.json` проекта. */
     field?: IFieldConfig;
+    /** Режим игры: по умолчанию blast, match-3 собирается тем же builder'ом. */
+    mode?: GameMode;
+    /** Вид матча: по умолчанию цели и лимиты берутся из конфига уровня. */
+    kind?: MatchKind;
 }
 
-/** Собирает сессию через трёхфазный builder так же, как это делает `GameSessionFactory`. */
+/**
+ * Собирает сессию через трёхфазный builder так же, как это делает `GameSessionFactory`
+ * (без фабрики следующего матча: переходы по уровням тестируются через `GameContext`).
+ */
 export function buildSession(
     setup: ILevelSetup,
     boosterConfig: IBoosterConfigFile = loadBoosterConfig(),
-    time: ITimeSource = modelClock()
+    time: ITimeSource = modelClock(),
+    mode: GameMode = GameMode.Blast,
+    kind: MatchKind = MatchKind.Config
 ): GameSession {
-    return GameSessionBuilder.Create(GameMode.Blast, setup, time)
-        .addTargetScore(setup.Config.match.targetScore)
-        .addTargetMove(setup.Config.match.targetMoves)
-        .addTargetTime(setup.Config.match.targetTime)
-        .addMoveLimit(setup.Config.match.movesLimit)
-        .addTimeLimit(setup.Config.match.timeLimitSeconds)
+    const parts = MatchParts.Resolve(kind);
+    const builder = GameSessionBuilder.Create(mode, setup, time, null, parts);
+    parts.Apply(builder, setup);
+    return builder
         .addShuffleLimit(setup.Config.shuffle.maxAttempts)
         .addBoosters(boosterConfig)
         .build();
@@ -121,7 +132,9 @@ export function createGame(options: IGameOptions = {}): GameSession {
     return buildSession(
         { Level: 1, FieldVariant: 0, Seed: config.random.baseSeed, Config: config },
         options.boosterConfig || loadBoosterConfig(),
-        options.clock || modelClock()
+        options.clock || modelClock(),
+        options.mode === undefined ? GameMode.Blast : options.mode,
+        options.kind === undefined ? MatchKind.Config : options.kind
     );
 }
 
@@ -371,6 +384,14 @@ export function createLevelGame(baseSeed: number, level: number, fieldVariant: n
     return game;
 }
 
+/** Сессия бесконечного матча: обычный `game-config.json`, но цели и лимиты не применяются. */
+export function createEndlessGame(level: number = 1, fieldVariant: number = 0, baseSeed: number = 11): GameSession {
+    const setup = createBuilder(baseSeed).Resolve(level, fieldVariant);
+    const game = buildSession(setup, loadBoosterConfig(), modelClock(), GameMode.Blast, MatchKind.Endless);
+    game.Start();
+    return game;
+}
+
 export function createTestContext(baseSeed: number = 4242, time?: ITimeSource): GameContext {
     const config = loadGameConfig();
     return new GameContext(config, loadBoosterConfig(), fieldLayouts(config), baseSeed, time);
@@ -381,7 +402,10 @@ export function createTestContext(baseSeed: number = 4242, time?: ITimeSource): 
 export function createBoardView() {
     return {
         Init: jest.fn(),
-        SetClickHandler: jest.fn(),
+        AddHandler: jest.fn(),
+        RemoveHandler: jest.fn(),
+        AddSwipeHandler: jest.fn(),
+        RemoveSwipeHandler: jest.fn(),
         SetSelected: jest.fn(),
         Build: jest.fn(() => Promise.resolve()),
         Lock: jest.fn(),
@@ -397,7 +421,6 @@ export function createTileView() {
         isValid: true,
         Cell: null,
         Tile: null,
-        ClickHandler: null,
         Position: { x: 0, y: 0 },
         PlaceAt: jest.fn((x: number, y: number) => {
             view.Position = { x: x, y: y };
@@ -465,6 +488,21 @@ export function findTileViewAt(stage: ReturnType<typeof createBoardStage>, row: 
     return stage.Created.filter((view) => view.Cell && view.Cell.Row === row && view.Cell.Col === col)[0];
 }
 
+/**
+ * Сцена шага без контроллера: доска сессии, индекс видов по клеткам и конфиг анимаций.
+ * Нужна тестам презентеров шагов, которые не поднимают `BoardController`.
+ */
+export function createStepScene(matrix: string[]) {
+    const game = createGame({ seed: 11 });
+    startWithBoard(game, matrix);
+    const stage = createBoardStage();
+    const tiles = new TileStage(stage, game.Board.Rows, game.Board.Columns);
+    tiles.Reset(game.Board.Rows, game.Board.Columns);
+    tiles.SetMetrics(BoardLayout.Fit(game.Board.Rows, game.Board.Columns, stage.GridSize, game.Board.CellGapRatio));
+    game.Board.GetPlacements().forEach((placement) => tiles.Spawn(placement.Tile, placement.Cell, placement.Cell.Row));
+    return { game, stage, tiles, scene: new StepScene(tiles, game.Config.animation) };
+}
+
 
 export function flushPromises(): Promise<void> {
     return new Promise((resolve) => setImmediate(resolve));
@@ -488,8 +526,10 @@ export function createHudView() {
         Bind: jest.fn(),
         SetTarget: jest.fn(),
         SetScore: jest.fn(),
+        ShowScoreGain: jest.fn(),
         SetMoves: jest.fn(),
-        SetTime: jest.fn()
+        SetTime: jest.fn(),
+        RefreshTime: jest.fn()
     };
 }
 
@@ -526,7 +566,8 @@ export function createScheduler(): ISchedulerFake {
 export function createBoostersView() {
     return {
         Bind: jest.fn(),
-        SetClickHandler: jest.fn(),
+        AddHandler: jest.fn(),
+        RemoveHandler: jest.fn(),
         SetCount: jest.fn(),
         Select: jest.fn(),
         ClearSelection: jest.fn(),
@@ -534,13 +575,43 @@ export function createBoostersView() {
     };
 }
 
+/** Фейк порта `ILogger`: тесты проверяют, что ошибка дошла до журнала, а не до `cc`. */
+export function createLogger() {
+    return {
+        Error: jest.fn()
+    };
+}
+
 export function createDialogManager(): IDialogManager {
     return {
         OpenDialog: jest.fn(() => true),
-        CloseTopDialog: jest.fn(() => true),
         CloseAllDialogs: jest.fn(),
-        SetPauseHandler: jest.fn(),
-        ClearPauseHandler: jest.fn()
+        SetAnimation: jest.fn(),
+        AddHandler: jest.fn(),
+        RemoveHandler: jest.fn()
+    };
+}
+
+/** Узел с событиями Cocos: `on`/`off`/`emit`/`hasEventListener` работают как у `cc.Node`. */
+export function createEventNode(extra: { [key: string]: any } = {}): any {
+    const listeners: { [type: string]: Array<{ callback: any; target: any }> } = {};
+    return {
+        active: true,
+        isValid: true,
+        ...extra,
+        on(type: string, callback: any, target: any): void {
+            (listeners[type] = listeners[type] || []).push({ callback, target });
+        },
+        off(type: string, callback: any, target: any): void {
+            const list = listeners[type] || [];
+            listeners[type] = list.filter((item) => item.callback !== callback || item.target !== target);
+        },
+        hasEventListener(type: string): boolean {
+            return (listeners[type] || []).length > 0;
+        },
+        emit(type: string, ...args: any[]): void {
+            (listeners[type] || []).slice().forEach((item) => item.callback.apply(item.target, args));
+        }
     };
 }
 

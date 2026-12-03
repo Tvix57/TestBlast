@@ -1,37 +1,24 @@
-import { Board } from '../Board';
-import { BoosterInventory } from '../BoosterInventory';
-import { BoosterRules, BoosterType } from '../BoosterRules';
-import { ICell } from '../Cell';
 import { IInteraction, REJECTED_OUTCOME, TileInteractionType } from '../InstructionTypes';
-import { MovesCounter } from '../MovesCounter';
-import { IRandom } from '../Random';
-import { ScoreCounter } from '../ScoreCounter';
+import { ITurnContextParts } from './TurnContext';
 import { ITurnHooks } from './TurnHooks';
-import { ITurnRules } from './TurnRules';
 import { ITurnOutcome, ITurnStep } from './TurnResult';
 
 /** Части сессии, нужные стратегии хода: их готовит `GameSessionBuilder` к третьей фазе. */
-export interface ITurnResolverParts {
-    readonly Board: Board;
-    readonly TurnRules: ITurnRules;
-    readonly Rules: BoosterRules;
-    readonly Score: ScoreCounter;
-    readonly Moves: MovesCounter;
-    readonly Boosters: BoosterInventory;
-    readonly Hooks: ITurnHooks;
-    /** Генератор сессии: один на доску и спавнер супер-тайлов. */
-    readonly Random: IRandom;
+export interface ITurnResolverParts extends ITurnContextParts {
+    /** Словарь взаимодействий режима: чего в нём нет, тот обработчик не регистрируется. */
+    readonly Interactions: TileInteractionType[];
+}
+
+/** Обработчик одного типа взаимодействия: получает намерение целиком и проводит ход. */
+export interface ITurnIntentHandler {
+    (intent: IInteraction): ITurnOutcome;
 }
 
 /**
  * Стратегия хода режима: единственное место, где живёт алгоритм одного хода.
  *
- * `Execute` — диспетчер намерений: раскладывает `IInteraction` на обработчик конкретного
- * действия (`Click` / `Swap` / `UseBooster`). Наследник переопределяет только те обработчики,
- * чьи типы объявлены в словаре его режима (`IGameSessionInstructions.Interactions`),
- * поэтому отказ режима выражается отсутствием типа в словаре, а не кодом.
- * Реализацию выбирает `IInstructionsFactory.CreateResolver`, так что `GameSession`
- * режим не знает и работает только с этим интерфейсом.
+ * Отказ режима выражается отсутствием обработчика, а не кодом; реализацию выбирает
+ * `IInstructionsFactory.CreateResolver`, так что `GameSession` режим не знает.
  */
 export interface ITurnResolver {
     /** Единственный вход стратегии: маршрутизирует намерение игрока на обработчик режима. */
@@ -44,39 +31,40 @@ export interface ITurnResolver {
     TryShuffle(steps: ITurnStep[]): boolean;
 }
 
+/** Стратегия хода собирается по ссылке на сессию: резолверу нужны хуки, а хуки — это сама сессия. */
+export interface ITurnResolverFactory {
+    CreateResolver(hooks: ITurnHooks): ITurnResolver;
+}
+
 /**
- * База стратегии хода: обработчики по умолчанию отклоняют действие,
- * подготовка поля и перемешивание ничего не делают.
+ * База стратегии хода: реестр обработчиков, наполняемый режимом.
+ *
+ * `Register` принимает только типы из словаря `Interactions`, поэтому словарь и код
+ * стратегии не могут разойтись; пустой реестр отклоняет любое намерение.
  */
 export abstract class TurnResolver implements ITurnResolver {
+    private _allowed: TileInteractionType[];
+    private _handlers: Map<TileInteractionType, ITurnIntentHandler> = new Map();
+
+    /** Словарь режима приходит из инструкций: `GameSessionBuilder` передаёт его в фабрику. */
+    public constructor(interactions: TileInteractionType[] = []) {
+        this._allowed = (interactions || []).slice();
+    }
+
+    /** Зарегистрировать обработчик действия; тип не из словаря режима игнорируется. */
+    protected Register(type: TileInteractionType, handler: ITurnIntentHandler): void {
+        if (this._allowed.indexOf(type) < 0) {
+            return;
+        }
+        this._handlers.set(type, handler);
+    }
+
     public Execute(intent: IInteraction): ITurnOutcome {
         if (!intent || !intent.Cells || intent.Cells.length === 0) {
             return REJECTED_OUTCOME;
         }
-        switch (intent.Type) {
-            case TileInteractionType.Click:
-                return this.Click(intent.Cells[0]);
-            case TileInteractionType.Swap:
-                return intent.Cells.length > 1
-                    ? this.Swap(intent.Cells[0], intent.Cells[1])
-                    : REJECTED_OUTCOME;
-            case TileInteractionType.UseBooster:
-                return this.UseBooster(intent.Booster, intent.Cells);
-            default:
-                return REJECTED_OUTCOME;
-        }
-    }
-
-    protected Click(cell: ICell): ITurnOutcome {
-        return REJECTED_OUTCOME;
-    }
-
-    protected Swap(first: ICell, second: ICell): ITurnOutcome {
-        return REJECTED_OUTCOME;
-    }
-
-    protected UseBooster(type: BoosterType, cells: ICell[]): ITurnOutcome {
-        return REJECTED_OUTCOME;
+        const handler = this._handlers.get(intent.Type);
+        return handler ? handler(intent) : REJECTED_OUTCOME;
     }
 
     public HasAvailableMove(): boolean {

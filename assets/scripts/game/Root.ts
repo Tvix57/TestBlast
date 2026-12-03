@@ -55,6 +55,10 @@ export class Root {
         ConfigValidator.ValidateBoosters(boosterConfig);
         ConfigValidator.ValidateFields(fieldConfigs, config.board.minGroupSize);
         const fields = fieldConfigs.map((fieldConfig) => FieldLayout.FromConfig(fieldConfig, config.board));
+        // Менеджер диалогов может быть не заполнен в префабе: тогда окна просто не откроются.
+        if (dialogs) {
+            dialogs.SetAnimation(config.animation.dialogs);
+        }
         this._dialogs = dialogs;
         this._scenes = scenes;
         this._context = new GameContext(config, boosterConfig, fields);

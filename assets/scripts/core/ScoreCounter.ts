@@ -1,7 +1,8 @@
 import { AbstractDispatcher } from './Dispatcher';
 
 export interface IScoreHandler {
-    OnScoreChanged(score: number): void;
+    /** `gain` — прирост счёта этим событием: 0 у сброса и у повторной рассылки того же значения. */
+    OnScoreChanged(score: number, gain: number): void;
 }
 
 export class ScoreCounter extends AbstractDispatcher<IScoreHandler> {
@@ -15,12 +16,14 @@ export class ScoreCounter extends AbstractDispatcher<IScoreHandler> {
         if (value === 0) {
             return;
         }
+        const previous = this._score;
         this._score += value;
-        this._dispatcher.Post((handler) => handler.OnScoreChanged(this._score));
+        const gain = this._score - previous;
+        this._dispatcher.Post((handler) => handler.OnScoreChanged(this._score, gain));
     }
 
     public Reset(): void {
         this._score = 0;
-        this._dispatcher.Post((handler) => handler.OnScoreChanged(this._score));
+        this._dispatcher.Post((handler) => handler.OnScoreChanged(this._score, 0));
     }
 }

@@ -1,5 +1,6 @@
 import { BoosterTargeting, BoosterType } from './BoosterTypes';
 import { CeilType } from './Cell';
+import { SpawnShape } from './SpawnShape';
 import { TileType } from './Tile';
 
 export interface IFieldDimensions {
@@ -57,20 +58,68 @@ export interface ILevelsConfig {
     timeLimitMinSeconds: number;
 }
 
-export interface IAnimationConfig {
+/** Движение тайлов по полю: обмен, падение, дозаполнение и перемешивание. */
+export interface ITilesAnimationConfig {
     swapDuration: number;
+    swapEasing: string;
     fallDuration: number;
     fallEasing: string;
+    spawnDuration: number;
+    spawnEasing: string;
+    shuffleDuration: number;
+    shuffleEasing: string;
+}
+
+/** Взрыв клетки и рождение супер-тайла: кадры одного взрыва. */
+export interface IBlastAnimationConfig {
     blastDuration: number;
     blastScale: number;
     blastStagger: number;
-    spawnDuration: number;
+    blastChainDelay: number;
+    blastGrowEasing: string;
+    blastShrinkEasing: string;
     superSpawnDuration: number;
-    shuffleDuration: number;
+    superSpawnGrowEasing: string;
+    superSpawnShrinkEasing: string;
+}
+
+/** Появление доски и отказ хода: проявление плашек и встряска клетки. */
+export interface IBoardAnimationConfig {
+    appearDuration: number;
+    appearStagger: number;
+    appearEasing: string;
     invalidShakeDuration: number;
     invalidShakeOffset: number;
-    boardAppearDuration: number;
-    boardAppearStagger: number;
+}
+
+/** Такт HUD и всплывающее число очков. */
+export interface IHudAnimationConfig {
+    /**
+     * Такт перерисовки таймера: остаток считает `MatchTimer`, здесь только частота обновления.
+     * `0` — каждый кадр (плавная шкала), больше нуля — такт в секундах (шаг подписи без шкалы).
+     */
+    tickSeconds: number;
+    scoreGainDuration: number;
+    scoreGainRise: number;
+    scoreGainFontSize: number;
+}
+
+/** Показ и скрытие окон: только то, что читает `AnimationUtil` в диалогах. */
+export interface IDialogAnimationConfig {
+    maskFade: number;
+    openDuration: number;
+    openEasing: string;
+    closeDuration: number;
+    closeEasing: string;
+}
+
+/** Оформление по областям: секция уходит только своим потребителям, агрегат живёт в сессии. */
+export interface IAnimationConfig {
+    tiles: ITilesAnimationConfig;
+    blast: IBlastAnimationConfig;
+    board: IBoardAnimationConfig;
+    hud: IHudAnimationConfig;
+    dialogs: IDialogAnimationConfig;
 }
 
 export interface IGameConfig {
@@ -92,7 +141,6 @@ export interface IEffectConfig {
 
 export interface IBoosterConfig {
     type: BoosterType;
-    title: string;
     targeting: BoosterTargeting;
     charges: number;
     usesMove: boolean;
@@ -101,6 +149,8 @@ export interface IBoosterConfig {
 
 export interface ISuperTileRule {
     minGroupSize: number;
+    /** Форма совпадения, для которой действует правило; без неё — любая форма. */
+    shape?: SpawnShape;
     types: TileType[];
 }
 

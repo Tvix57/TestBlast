@@ -1,11 +1,21 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import { checkerboard, createClock, createGame, setBoard, withCells } from './helpers';
 
 const groupOfThree = withCells(checkerboard(), [[4, 3, 'B'], [4, 4, 'B'], [4, 5, 'B']]);
 
 describe('GameSession: паспорт и состояние матча', () => {
+    it('готовая сессия не имеет сеттеров сборки: резолвер, вид и фабрика пришли в конструктор', () => {
+        const game = createGame() as any;
+
+        expect(game.Resolver).not.toBeNull();
+        expect(game.AttachResolver).toBeUndefined();
+        expect(game.SetBuilder).toBeUndefined();
+        expect(game.SetMatchParts).toBeUndefined();
+    });
+
     it('до Start матч ждёт, счёт и ходы ещё не настроены', () => {
         const game = createGame({ seed: 123, movesLimit: 7, timeLimitSeconds: 60, targetScore: 900 });
 
@@ -50,7 +60,7 @@ describe('GameSession: паспорт и состояние матча', () => {
         game.Start();
 
         expect(shuffle).toHaveBeenCalledTimes(1);
-        expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(true);
+        expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(true);
     });
 
     it('Start ограничен maxAttempts, если перемешивание не помогает', () => {
@@ -64,7 +74,7 @@ describe('GameSession: паспорт и состояние матча', () => {
         game.Start();
 
         expect(shuffle).toHaveBeenCalledTimes(2);
-        expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(false);
+        expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(false);
         expect(game.State).toBe(GameState.Playing);
     });
 

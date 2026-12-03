@@ -30,7 +30,7 @@ describe('BoardController: поле без `cc`', () => {
         const stage = createBoardStage();
         const controller = new BoardController(stage, game.Board, game.Config.animation);
         const handler = jest.fn();
-        controller.SetClickHandler(handler);
+        controller.AddHandler({ OnTileClick: handler });
         const placements = game.Board.GetPlacements();
 
         const building = controller.Build();
@@ -40,7 +40,9 @@ describe('BoardController: поле без `cc`', () => {
         expect(stage.ClearCount).toBe(1);
         expect(stage.Created.length).toBe(placements.length);
         expect(stage.Created[0].SetTile).toHaveBeenCalledWith(placements[0].Tile, placements[0].Cell);
-        expect(stage.Created[0].PlayAppear).toHaveBeenCalled();
+        expect(stage.Created[0].PlayAppear).toHaveBeenCalledWith(
+            game.Config.animation.board.appearDuration, 0, game.Config.animation.board.appearEasing
+        );
         expect(stage.Created[0].SetCellSize).toHaveBeenCalledWith(expect.any(Number));
         expect(stage.Errors).toEqual([]);
 
@@ -76,7 +78,7 @@ describe('BoardController: поле без `cc`', () => {
         expect(result.Accepted).toBe(true);
         const groupViews = [[4, 3], [4, 4], [4, 5]].map(([row, col]) => findTileViewAt(stage, row, col));
         const handler = jest.fn();
-        controller.SetClickHandler(handler);
+        controller.AddHandler({ OnTileClick: handler });
 
         controller.Lock();
         controller.OnTileClick(game.Board.GetCell(0, 0));
@@ -129,8 +131,8 @@ describe('BoardController: поле без `cc`', () => {
 
         expect(view.PlayInvalid).toHaveBeenCalledTimes(1);
         expect(view.PlayInvalid).toHaveBeenCalledWith(
-            game.Config.animation.invalidShakeDuration,
-            game.Config.animation.invalidShakeOffset
+            game.Config.animation.board.invalidShakeDuration,
+            game.Config.animation.board.invalidShakeOffset
         );
         expect(view.PlaceAt.mock.calls.length).toBe(placesBefore);
 
@@ -143,7 +145,7 @@ describe('BoardController: поле без `cc`', () => {
         const { game, controller } = await buildScene();
         const cell = game.Board.GetCell(0, 0);
         const handler = jest.fn();
-        controller.SetClickHandler(handler);
+        controller.AddHandler({ OnTileClick: handler });
 
         controller.Lock();
         controller.OnTileClick(cell);
@@ -212,8 +214,8 @@ describe('BoardController: поле без `cc`', () => {
 
         expect(first.Cell).toEqual(expect.objectContaining({ Row: 0, Col: 2 }));
         expect(second.Cell).toEqual(expect.objectContaining({ Row: 0, Col: 0 }));
-        expect(first.MoveTo.mock.calls[0][2]).toBe(game.Config.animation.swapDuration);
-        expect(second.MoveTo.mock.calls[0][2]).toBe(game.Config.animation.swapDuration);
+        expect(first.MoveTo.mock.calls[0][2]).toBe(game.Config.animation.tiles.swapDuration);
+        expect(second.MoveTo.mock.calls[0][2]).toBe(game.Config.animation.tiles.swapDuration);
         expect(findTileViewAt(stage, 0, 2)).toBe(first);
         expect(findTileViewAt(stage, 0, 0)).toBe(second);
     });
@@ -237,7 +239,11 @@ describe('BoardController: поле без `cc`', () => {
         const spawned = stage.Created[createdBefore];
         expect(spawned).toBeTruthy();
         expect(spawned.SetTile).toHaveBeenCalledWith(tile, expect.objectContaining({ Row: 4, Col: 4 }));
-        expect(spawned.PlaySuperSpawn).toHaveBeenCalledWith(game.Config.animation.superSpawnDuration);
+        expect(spawned.PlaySuperSpawn).toHaveBeenCalledWith(
+            game.Config.animation.blast.superSpawnDuration,
+            game.Config.animation.blast.superSpawnGrowEasing,
+            game.Config.animation.blast.superSpawnShrinkEasing
+        );
     });
 
     it('Chain сгорает после Primary и тоже удаляет свои виды', async () => {
@@ -256,6 +262,124 @@ describe('BoardController: поле без `cc`', () => {
 
         expect(chainedView.PlayBlast).toHaveBeenCalled();
         expect(stage.Released).toContain(chainedView);
+    });
+
+    it('повторный Build отменяет предыдущую сборку: ввод возвращает только актуальная', async () => {
+        const { game, stage, controller } = createScene();
+        const deferred = createDeferred<void>();
+        const createView = stage.CreateTileView;
+        let firstView = true;
+        stage.CreateTileView = (() => {
+            const view = createView();
+            if (firstView) {
+                firstView = false;
+                view.PlayAppear.mockReturnValueOnce(deferred.promise);
+            }
+            return view;
+        }) as any;
+        const cell = game.Board.GetCell(0, 0);
+        const handler = jest.fn();
+        controller.AddHandler({ OnTileClick: handler });
+
+        const building = controller.Build();
+        controller.OnTileClick(cell);
+        expect(handler).not.toHaveBeenCalled();
+
+        await controller.Build();
+        controller.OnTileClick(cell);
+        expect(handler).toHaveBeenCalledTimes(1);
+
+        deferred.resolve();
+        await building;
+
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(stage.ClearCount).toBe(2);
+        expect(stage.Errors).toEqual([]);
+    });
+
+    it('PlayInvalid не запускается, пока доска занята ходом (`Lock`)', async () => {
+        const { game, stage, controller } = await buildScene();
+        const cell = game.Board.GetCell(4, 4);
+        const view = findTileViewAt(stage, 4, 4);
+
+        controller.Lock();
+        await expect(controller.PlayInvalid(cell)).resolves.toBeUndefined();
+        expect(view.PlayInvalid).not.toHaveBeenCalled();
+
+        controller.Unlock();
+        await expect(controller.PlayInvalid(cell)).resolves.toBeUndefined();
+        expect(view.PlayInvalid).toHaveBeenCalledTimes(1);
+    });
+
+    it('Build без модели сообщает об ошибке и оставляет доску свободной, Unlock без Lock — no-op', async () => {
+        const game = createGame({ seed: 11 });
+        const stage = createBoardStage();
+        const controller = new BoardController(stage, null, game.Config.animation);
+        const handler = jest.fn();
+        controller.AddHandler({ OnTileClick: handler });
+
+        await expect(controller.Build()).resolves.toBeUndefined();
+        expect(stage.Errors.length).toBe(1);
+        expect(stage.Created).toEqual([]);
+
+        controller.Unlock();
+        controller.OnTileClick(game.Board.GetCell(0, 0));
+        expect(handler).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('BoardController: свайп как жест обмена', () => {
+    it('направление свайпа переводится в соседнюю клетку поля', () => {
+        const { game, controller } = createScene();
+        const handler = jest.fn();
+        controller.AddSwipeHandler({ OnSwipe: handler });
+        const origin = game.Board.GetCell(4, 4);
+
+        controller.OnTileSwipe(origin, { dx: 1, dy: 0 });
+        expect(handler).toHaveBeenLastCalledWith(origin, game.Board.GetCell(4, 5));
+
+        controller.OnTileSwipe(origin, { dx: -1, dy: 0 });
+        expect(handler).toHaveBeenLastCalledWith(origin, game.Board.GetCell(4, 3));
+
+        controller.OnTileSwipe(origin, { dx: 0, dy: -1 });
+        expect(handler).toHaveBeenLastCalledWith(origin, game.Board.GetCell(5, 4));
+
+        controller.OnTileSwipe(origin, { dx: 0, dy: 1 });
+        expect(handler).toHaveBeenLastCalledWith(origin, game.Board.GetCell(3, 4));
+        expect(handler).toHaveBeenCalledTimes(4);
+    });
+
+    it('свайп за границу поля и нулевое направление не рассылаются', () => {
+        const { game, controller } = createScene();
+        const handler = jest.fn();
+        controller.AddSwipeHandler({ OnSwipe: handler });
+
+        controller.OnTileSwipe(game.Board.GetCell(0, 0), { dx: 0, dy: 1 });
+        controller.OnTileSwipe(game.Board.GetCell(0, 0), { dx: -1, dy: 0 });
+        controller.OnTileSwipe(game.Board.GetCell(0, 0), { dx: 0, dy: 0 });
+        controller.OnTileSwipe(null, { dx: 1, dy: 0 });
+        controller.OnTileSwipe(game.Board.GetCell(0, 0), null);
+
+        expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('во время анимации свайп не доходит до подписчика, а после Dispose канал пуст', () => {
+        const { game, controller } = createScene();
+        const handler = { OnSwipe: jest.fn() };
+        controller.AddSwipeHandler(handler);
+        const origin = game.Board.GetCell(4, 4);
+
+        controller.Lock();
+        controller.OnTileSwipe(origin, { dx: 1, dy: 0 });
+        expect(handler.OnSwipe).not.toHaveBeenCalled();
+
+        controller.Unlock();
+        controller.OnTileSwipe(origin, { dx: 1, dy: 0 });
+        expect(handler.OnSwipe).toHaveBeenCalledTimes(1);
+
+        controller.Dispose();
+        controller.OnTileSwipe(origin, { dx: 1, dy: 0 });
+        expect(handler.OnSwipe).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -12,6 +12,21 @@ describe('Cell и Tile', () => {
         expect(Cell.Same(cell, Cell.Create(5, 2))).toBe(false);
     });
 
+    it('Cell.IsNeighbor пускает только ортогональных соседей', () => {
+        const cell = Cell.Create(2, 5);
+
+        expect(Cell.IsNeighbor(cell, Cell.Create(2, 6))).toBe(true);
+        expect(Cell.IsNeighbor(cell, Cell.Create(2, 4))).toBe(true);
+        expect(Cell.IsNeighbor(cell, Cell.Create(3, 5))).toBe(true);
+        expect(Cell.IsNeighbor(cell, Cell.Create(1, 5))).toBe(true);
+        expect(Cell.IsNeighbor(Cell.Create(3, 5), cell)).toBe(true);
+        expect(Cell.IsNeighbor(cell, Cell.Create(3, 6))).toBe(false);
+        expect(Cell.IsNeighbor(cell, Cell.Create(2, 5))).toBe(false);
+        expect(Cell.IsNeighbor(cell, Cell.Create(2, 7))).toBe(false);
+        expect(Cell.IsNeighbor(cell, null)).toBe(false);
+        expect(Cell.IsNeighbor(null, cell)).toBe(false);
+    });
+
     it('Cell.CanHoldTile разводит поведение по типу клетки (switch)', () => {
         expect(Cell.CanHoldTile(Cell.Create(0, 0))).toBe(true);
         expect(Cell.CanHoldTile(Cell.Create(0, 0, CeilType.Normal))).toBe(true);

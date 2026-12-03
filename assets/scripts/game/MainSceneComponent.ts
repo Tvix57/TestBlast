@@ -23,6 +23,7 @@ export class MainSceneComponent extends cc.Component {
 
     protected onLoad(): void {
         this._sceneController = MainSceneController.Create(this.boardView, this.hudView, {
+            // Такт 0 (см. `animation.hud.tickSeconds`) — каждый кадр: плавная шкала таймера без рывков.
             Schedule: (callback: () => void, intervalSeconds: number) => this.schedule(callback, intervalSeconds),
             Unschedule: (callback: () => void) => this.unschedule(callback)
         }, this.boostersView);

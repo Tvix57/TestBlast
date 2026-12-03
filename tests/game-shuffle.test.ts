@@ -1,6 +1,7 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
 import { TileType } from '../assets/scripts/core/Tile';
 import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import { checkerboard, createGame, fillWithoutGroups, startWithBoard, withCells } from './helpers';
 
 describe('Нет доступных ходов', () => {
@@ -16,7 +17,7 @@ describe('Нет доступных ходов', () => {
 
         const result = game.ClickCell(4, 4);
 
-        expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(false);
+        expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(false);
         expect(result.Result).toBe(GameResult.Lose);
         expect(game.State).toBe(GameState.Finished);
     });
@@ -38,7 +39,7 @@ describe('Нет доступных ходов', () => {
 
         expect(game.State).toBe(GameState.Playing);
         expect(result.Steps.map((step) => step.Type)).toContain(TurnStepType.Shuffle);
-        expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(true);
+        expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(true);
     });
 });
 

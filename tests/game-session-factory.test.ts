@@ -4,6 +4,7 @@ import { GameSessionFactory } from '../assets/scripts/core/GameSessionFactory';
 import {
     BlastInstructionsFactory, Match3InstructionsFactory
 } from '../assets/scripts/core/gameinstructions/GameInstructions';
+import { ConfigMatchParts, EndlessMatchParts, MatchKind } from '../assets/scripts/core/MatchParts';
 import { ITimeSource } from '../assets/scripts/core/TimeSource';
 import { createBuilder, createClock, loadBoosterConfig } from './helpers';
 
@@ -45,6 +46,21 @@ describe('GameSessionFactory: сессия формируется под выб�
         expect(next).not.toBe(first);
         expect(next.Level).toBe(2);
         expect(next.GetInstructionsFactory()).toBeInstanceOf(Match3InstructionsFactory);
+    });
+
+    it('Create принимает вид матча, а CreateLike его сохраняет', () => {
+        const factory = createFactory();
+
+        const endless = factory.Create(GameMode.Blast, 1, 0, MatchKind.Endless);
+        const nextEndless = factory.CreateLike(endless, 2, 0);
+        const byConfig = factory.Create(GameMode.Blast, 1, 0);
+
+        expect(endless.IsEndless).toBe(true);
+        expect(endless.MatchParts).toBeInstanceOf(EndlessMatchParts);
+        expect(nextEndless.IsEndless).toBe(true);
+        expect(nextEndless.MatchParts).toBeInstanceOf(EndlessMatchParts);
+        expect(byConfig.IsEndless).toBe(false);
+        expect(byConfig.MatchParts).toBeInstanceOf(ConfigMatchParts);
     });
 
     it('таймер матча идёт по часам фабрики: время истекло — поражение', () => {

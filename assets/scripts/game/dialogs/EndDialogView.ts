@@ -1,5 +1,6 @@
 import { GameResult } from '../../core/GameResult';
 import { DialogView } from './DialogView';
+import { TextUtil } from './TextUtil';
 
 const { ccclass, property } = cc._decorator;
 
@@ -42,8 +43,14 @@ export class EndDialogView extends DialogView {
         this.BindMenuButton(this.menuButton);
     }
 
-    protected onDestroy(): void {
-        super.onDestroy();
+    /** Тексты кнопок готовит контроллер: вид только раскладывает их по меткам. */
+    public SetButtons(restartTitle: string, menuTitle: string): void {
+        if (this.restartLabel) {
+            this.restartLabel.string = restartTitle;
+        }
+        if (this.menuLabel) {
+            this.menuLabel.string = menuTitle;
+        }
     }
 
     public SetResult(data: IEndDialogData): void {
@@ -56,12 +63,6 @@ export class EndDialogView extends DialogView {
         if (this.detailLabel) {
             this.detailLabel.string = this.buildDetail(data);
         }
-        if (this.restartLabel) {
-            this.restartLabel.string = 'ЗАНОВО';
-        }
-        if (this.menuLabel) {
-            this.menuLabel.string = 'В ГЛАВНОЕ МЕНЮ';
-        }
     }
 
     private buildDetail(data: IEndDialogData): string {
@@ -70,15 +71,8 @@ export class EndDialogView extends DialogView {
             ? 'Осталось ходов: ' + data.MovesLeft
             : 'Ходы не ограничены');
         if ((data.TimeLimit || 0) > 0 && data.TimeLeft !== undefined) {
-            parts.push('Время: ' + this.formatTime(data.TimeLeft));
+            parts.push('Время: ' + TextUtil.MmSs(data.TimeLeft));
         }
         return parts.join(' · ');
-    }
-
-    private formatTime(remainingSeconds: number): string {
-        const total = Math.max(0, Math.ceil(remainingSeconds));
-        const minutes = Math.floor(total / 60);
-        const seconds = total % 60;
-        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
     }
 }

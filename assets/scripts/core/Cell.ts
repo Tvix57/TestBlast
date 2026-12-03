@@ -21,6 +21,18 @@ export class Cell {
         return first.Row === second.Row && first.Col === second.Col;
     }
 
+    /**
+     * Ортогональные соседи: ровно одна клетка по строке или по столбцу.
+     * Менять тайлы местами можно только с таким соседом, поэтому правило живёт здесь,
+     * а не повторяется в обмене и в разборе кликов.
+     */
+    public static IsNeighbor(first: ICell, second: ICell): boolean {
+        if (!first || !second) {
+            return false;
+        }
+        return Math.abs(first.Row - second.Row) + Math.abs(first.Col - second.Col) === 1;
+    }
+
     public static Key(row: number, col: number, columns: number): number {
         return row * columns + col;
     }

@@ -174,10 +174,7 @@ export class BlastInstructionsFactory implements IInstructionsFactory {
     }
 
     public CreateResolver(parts: ITurnResolverParts): ITurnResolver {
-        return new BlastTurnResolver(
-            parts.Board, parts.TurnRules, parts.Rules, parts.Score,
-            parts.Moves, parts.Boosters, parts.Hooks, parts.Random
-        );
+        return new BlastTurnResolver(parts);
     }
 }
 
@@ -188,10 +185,7 @@ export class Match3InstructionsFactory implements IInstructionsFactory {
     }
 
     public CreateResolver(parts: ITurnResolverParts): ITurnResolver {
-        return new Match3TurnResolver(
-            parts.Board, parts.TurnRules, parts.Rules, parts.Score,
-            parts.Moves, parts.Boosters, parts.Hooks, parts.Random
-        );
+        return new Match3TurnResolver(parts);
     }
 }
 

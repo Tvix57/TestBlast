@@ -1,5 +1,5 @@
-import { BoosterType } from '../assets/scripts/core/BoosterRules';
 import { Cell } from '../assets/scripts/core/Cell';
+import { Match3TurnResolver } from '../assets/scripts/core/match3/Match3TurnResolver';
 import { MovesCounter } from '../assets/scripts/core/MovesCounter';
 import {
     AllGoalsCompletedWinCondition, GameInstructions, Match3InstructionsFactory, MovesExhaustedLoseCondition,
@@ -28,7 +28,8 @@ function createContext(overrides: any = {}): IGameSessionContext {
 function createMatch3Resolver(): ITurnResolver {
     return new Match3InstructionsFactory().CreateResolver({
         Board: null, TurnRules: null, Rules: null, Score: null,
-        Moves: null, Boosters: null, Hooks: null, Random: null
+        Moves: null, Boosters: null, Hooks: null, Random: null,
+        Interactions: GameInstructions.CreateMatch3().Interactions
     });
 }
 
@@ -77,19 +78,13 @@ describe('GameInstructions: набор инструкций сессии', () =>
         expect(clone.WinConditions).not.toBe(source.WinConditions);
     });
 
-    it('match-3: стратегия отклоняет все действия, пока механика не реализована', () => {
+    it('match-3: фабрика собирает стратегию со свайпом, клик она не регистрирует', () => {
         const resolver = createMatch3Resolver();
         const first = Cell.Create(0, 0);
-        const second = Cell.Create(0, 1);
 
+        expect(resolver).toBeInstanceOf(Match3TurnResolver);
         expect(resolver.Execute({ Type: TileInteractionType.Click, Cells: [first] }).Accepted).toBe(false);
-        expect(resolver.Execute({ Type: TileInteractionType.Swap, Cells: [first, second] }).Accepted).toBe(false);
-        expect(resolver.Execute({
-            Type: TileInteractionType.UseBooster, Cells: [first], Booster: BoosterType.Bomb
-        }).Accepted).toBe(false);
-        expect(resolver.HasAvailableMove()).toBe(true);
-        expect(resolver.TryShuffle([])).toBe(true);
-        expect(() => resolver.EnsureStart()).not.toThrow();
+        expect(resolver.Execute({ Type: TileInteractionType.Swap, Cells: [first] }).Accepted).toBe(false);
     });
 
     it('намерение без клеток отклоняется базой стратегии', () => {

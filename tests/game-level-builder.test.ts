@@ -304,12 +304,14 @@ describe('GameLevelBuilder: сложность растёт от уровня', 
 
         setup.Config.score.perTile = 999;
         setup.Config.levels.colorsMax = 99;
-        setup.Config.animation.swapDuration = 99;
+        setup.Config.animation.tiles.swapDuration = 99;
+        setup.Config.animation.hud.scoreGainDuration = 99;
         setup.Config.shuffle.maxAttempts = 99;
 
         expect(source.score.perTile).not.toBe(999);
         expect(source.levels.colorsMax).not.toBe(99);
-        expect(source.animation.swapDuration).not.toBe(99);
+        expect(source.animation.tiles.swapDuration).not.toBe(99);
+        expect(source.animation.hud.scoreGainDuration).not.toBe(99);
         expect(source.shuffle.maxAttempts).not.toBe(99);
     });
 });

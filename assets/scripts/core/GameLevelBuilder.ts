@@ -13,16 +13,8 @@ export interface ILevelSetup extends IGameInfo {
 /**
  * Построитель уровней: (базовый сид, уровень, вариант поля) → конфиг + сид генератора.
  *
- * - В конфиге нет зашитого сида: `random.baseSeed = 0` означает «выбрать случайный
- *   базовый сид при запуске сессии». Он доступен как `BaseSeed`, поэтому любую
- *   раскладку можно воспроизвести, передав сид в конструктор.
- * - Сложность растёт по `levels.*`: больше цветов, выше цель, меньше ходов и времени.
- * - Сид раскладки — базовый сид плюс смещение уровня и варианта поля (см. `SeedFor`),
- *   поэтому у каждой раскладки своя последовательность `Random`.
- * - Формы поля приходят готовыми раскладками (`IFieldLayout[]`), которые строит
- *   `FieldLayout.FromConfig` после валидации конфигов: стандартная сетка или
- *   фигурные поля с заблокированными ячейками. Вариант выбирается номером
- *   `fieldVariant` по модулю количества раскладок.
+ * Сид раскладки — базовый сид плюс смещение уровня и варианта поля, поэтому раскладку
+ * можно воспроизвести, передав сид в конструктор.
  */
 export class GameLevelBuilder {
     /** Длина участка сидов, отведённого одному уровню: варианты поля не пересекаются. */
@@ -69,6 +61,8 @@ export class GameLevelBuilder {
     }
 
     private buildConfig(level: number, levels: ILevelsConfig, fieldVariant: number): IGameConfig {
+        // Секции оформления копируются поштучно: иначе уровни делили бы объекты с базовым конфигом.
+        const animation = this._config.animation;
         return {
             version: this._config.version,
             board: this.buildBoardConfig(level, levels, fieldVariant),
@@ -77,7 +71,13 @@ export class GameLevelBuilder {
             shuffle: { ...this._config.shuffle },
             random: this.buildRandomConfig(),
             levels: { ...levels },
-            animation: { ...this._config.animation }
+            animation: {
+                tiles: { ...animation.tiles },
+                blast: { ...animation.blast },
+                board: { ...animation.board },
+                hud: { ...animation.hud },
+                dialogs: { ...animation.dialogs }
+            }
         };
     }
 

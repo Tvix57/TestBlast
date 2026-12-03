@@ -74,6 +74,21 @@ describe('AnimationUtil: один активный промис анимации
         expect(AnimationUtil.IsPending(node)).toBe(false);
     });
 
+    it('Float поднимает узел, растворяет и удаляет его', async () => {
+        const node = fakeNode();
+        node.setPosition = jest.fn();
+        node.destroy = jest.fn();
+
+        await expect(AnimationUtil.Float(node, 0.45, 48)).resolves.toBeUndefined();
+
+        expect(node.destroy).toHaveBeenCalledTimes(1);
+        expect(AnimationUtil.IsPending(node)).toBe(false);
+    });
+
+    it('Float без узла завершается сразу', async () => {
+        await expect(AnimationUtil.Float(null, 0.45, 48)).resolves.toBeUndefined();
+    });
+
     it('узлы не мешают друг другу', () => {
         const first = fakeNode();
         const second = fakeNode();
@@ -87,5 +102,86 @@ describe('AnimationUtil: один активный промис анимации
         expect(firstResolve).toHaveBeenCalledTimes(1);
         expect(secondResolve).not.toHaveBeenCalled();
         expect(AnimationUtil.IsPending(second)).toBe(true);
+    });
+
+    it('защитные проверки не ломают API на пустом узле', () => {
+        expect(() => AnimationUtil.Begin(null, jest.fn())).not.toThrow();
+        expect(() => AnimationUtil.Finish(null)).not.toThrow();
+        expect(() => AnimationUtil.Select(null, true)).not.toThrow();
+        expect(AnimationUtil.IsPending(null)).toBe(false);
+    });
+});
+
+describe('AnimationUtil: показ и скрытие окон', () => {
+    /** Узел диалога: утилита пишет `opacity` и `scale` перед твином. */
+    function dialogNode(): any {
+        return { isValid: true, opacity: 255, scale: 1 };
+    }
+
+    function dialogConfig(): any {
+        return {
+            maskFade: 0.11,
+            openDuration: 0.21,
+            openEasing: 'openEase',
+            closeDuration: 0.31,
+            closeEasing: 'closeEase'
+        };
+    }
+
+    it('ShowDialog готовит затемнение и панель и берёт тайминги из конфига', () => {
+        const mask = dialogNode();
+        const panel = dialogNode();
+        const tween = jest.spyOn(cc as any, 'tween');
+
+        AnimationUtil.ShowDialog(mask, panel, 200, dialogConfig());
+
+        expect(mask.opacity).toBe(0);
+        expect(panel.scale).toBe(AnimationUtil.DIALOG_PANEL_OPEN_SCALE);
+        expect(panel.opacity).toBe(0);
+        expect(tween).toHaveBeenCalledTimes(2);
+        expect(tween.mock.results[0].value.tos[0]).toEqual({ duration: 0.11, props: { opacity: 200 }, options: undefined });
+        expect(tween.mock.results[1].value.tos[0]).toEqual({
+            duration: 0.21,
+            props: { scale: AnimationUtil.DIALOG_PANEL_SCALE, opacity: AnimationUtil.DIALOG_VISIBLE_OPACITY },
+            options: { easing: 'openEase' }
+        });
+        tween.mockRestore();
+    });
+
+    it('без конфига ShowDialog берёт запасные значения', () => {
+        const panel = dialogNode();
+        const tween = jest.spyOn(cc as any, 'tween');
+
+        AnimationUtil.ShowDialog(null, panel, 255, null);
+
+        expect(tween).toHaveBeenCalledTimes(1);
+        expect(tween.mock.results[0].value.tos[0].duration).toBe(AnimationUtil.DIALOG_DEFAULTS.openDuration);
+        expect(tween.mock.results[0].value.tos[0].options)
+            .toEqual({ easing: AnimationUtil.DIALOG_DEFAULTS.openEasing });
+        tween.mockRestore();
+    });
+
+    it('HideDialog уменьшает панель и сообщает о скрытии после твина', () => {
+        const panel = dialogNode();
+        const onHidden = jest.fn();
+        const tween = jest.spyOn(cc as any, 'tween');
+
+        AnimationUtil.HideDialog(panel, dialogConfig(), onHidden);
+
+        expect(onHidden).toHaveBeenCalledTimes(1);
+        expect(tween.mock.results[0].value.tos[0]).toEqual({
+            duration: 0.31,
+            props: { scale: AnimationUtil.DIALOG_PANEL_CLOSE_SCALE, opacity: 0 },
+            options: { easing: 'closeEase' }
+        });
+        tween.mockRestore();
+    });
+
+    it('HideDialog без панели сообщает о скрытии сразу', () => {
+        const onHidden = jest.fn();
+
+        AnimationUtil.HideDialog(null, null, onHidden);
+
+        expect(onHidden).toHaveBeenCalledTimes(1);
     });
 });

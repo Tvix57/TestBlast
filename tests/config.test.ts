@@ -1,5 +1,6 @@
 import { ConfigValidator } from '../assets/scripts/core/ConfigValidator';
 import { TileType } from '../assets/scripts/core/Tile';
+import { AnimationUtil } from '../assets/scripts/game/ui/AnimationUtil';
 import { loadBoosterConfig, loadFieldConfig, loadFieldConfigs, loadGameConfig } from './helpers';
 
 describe('Валидация конфигов', () => {
@@ -124,8 +125,30 @@ describe('Валидация конфигов', () => {
         expect(config.board.repeatChance).toBeGreaterThanOrEqual(0);
         expect(config.board.repeatChance).toBeLessThanOrEqual(1);
         expect(config.shuffle.maxAttempts).toBeGreaterThanOrEqual(1);
-        ['fallDuration', 'blastDuration', 'spawnDuration', 'boardAppearStagger'].forEach((key) => {
-            expect(typeof config.animation[key]).toBe('number');
+        ['fallDuration', 'spawnDuration', 'swapDuration', 'shuffleDuration'].forEach((key) => {
+            expect(typeof config.animation.tiles[key]).toBe('number');
+        });
+        expect(typeof config.animation.board.appearStagger).toBe('number');
+        expect(typeof config.animation.board.appearDuration).toBe('number');
+        expect(typeof config.animation.hud.tickSeconds).toBe('number');
+        expect(config.animation.hud.scoreGainFontSize).toBeGreaterThanOrEqual(1);
+        ['fallEasing', 'swapEasing', 'spawnEasing', 'shuffleEasing'].forEach((key) => {
+            expect(typeof config.animation.tiles[key]).toBe('string');
+        });
+        expect(typeof config.animation.board.appearEasing).toBe('string');
+        ['maskFade', 'openDuration', 'closeDuration'].forEach((key) => {
+            expect(typeof config.animation.dialogs[key]).toBe('number');
+        });
+        ['openEasing', 'closeEasing'].forEach((key) => {
+            expect(typeof config.animation.dialogs[key]).toBe('string');
+        });
+    });
+
+    it('запасные значения диалогов в AnimationUtil совпадают с game-config', () => {
+        const config = loadGameConfig();
+
+        Object.keys(AnimationUtil.DIALOG_DEFAULTS).forEach((key) => {
+            expect(config.animation.dialogs[key]).toBe(AnimationUtil.DIALOG_DEFAULTS[key]);
         });
     });
 
@@ -175,16 +198,16 @@ describe('Валидация конфигов', () => {
         expect(() => ConfigValidator.ValidateGame(noRepeatChance)).toThrow(/repeatChance/);
 
         const noStagger = loadGameConfig();
-        delete (noStagger.animation as any).boardAppearStagger;
-        expect(() => ConfigValidator.ValidateGame(noStagger)).toThrow(/boardAppearStagger/);
+        delete (noStagger.animation.board as any).appearStagger;
+        expect(() => ConfigValidator.ValidateGame(noStagger)).toThrow(/animation\.board\.appearStagger/);
 
         const negativeStagger = loadGameConfig();
-        negativeStagger.animation.boardAppearStagger = -0.01;
-        expect(() => ConfigValidator.ValidateGame(negativeStagger)).toThrow(/boardAppearStagger/);
+        negativeStagger.animation.board.appearStagger = -0.01;
+        expect(() => ConfigValidator.ValidateGame(negativeStagger)).toThrow(/animation\.board\.appearStagger/);
 
         const stringStagger = loadGameConfig();
-        (stringStagger.animation as any).boardAppearStagger = '0.012';
-        expect(() => ConfigValidator.ValidateGame(stringStagger)).toThrow(/boardAppearStagger/);
+        (stringStagger.animation.board as any).appearStagger = '0.012';
+        expect(() => ConfigValidator.ValidateGame(stringStagger)).toThrow(/animation\.board\.appearStagger/);
     });
 
     it('отсутствие обязательных секций и полей ловится до запуска матча', () => {
@@ -203,6 +226,14 @@ describe('Валидация конфигов', () => {
         const noAnimation = loadGameConfig();
         delete (noAnimation as any).animation;
         expect(() => ConfigValidator.ValidateGame(noAnimation)).toThrow(/animation/);
+
+        const noTilesSection = loadGameConfig();
+        delete (noTilesSection.animation as any).tiles;
+        expect(() => ConfigValidator.ValidateGame(noTilesSection)).toThrow(/animation\.tiles section is missing/);
+
+        const noDialogsSection = loadGameConfig();
+        delete (noDialogsSection.animation as any).dialogs;
+        expect(() => ConfigValidator.ValidateGame(noDialogsSection)).toThrow(/animation\.dialogs section is missing/);
 
         const noRandom = loadGameConfig();
         delete (noRandom as any).random;
@@ -280,6 +311,10 @@ describe('Валидация конфигов', () => {
         const unknownSuper = loadBoosterConfig();
         (unknownSuper.superTiles.spawnRules[0].types as any) = ['nope'];
         expect(() => ConfigValidator.ValidateBoosters(unknownSuper)).toThrow(/unknown super tile type/);
+
+        const unknownSpawnShape = loadBoosterConfig();
+        (unknownSpawnShape.superTiles.spawnRules[3] as any).shape = 'diagonal';
+        expect(() => ConfigValidator.ValidateBoosters(unknownSpawnShape)).toThrow(/unknown spawn rule shape "diagonal"/);
     });
 
     it('поле, где группа недостижима, отклоняется при известном minGroupSize', () => {
@@ -362,16 +397,66 @@ describe('Валидация конфигов', () => {
 
     it('animation: каждая длительность — число >= 0, easing непустой', () => {
         const negativeSwap = loadGameConfig();
-        negativeSwap.animation.swapDuration = -0.1;
-        expect(() => ConfigValidator.ValidateGame(negativeSwap)).toThrow(/animation\.swapDuration/);
+        negativeSwap.animation.tiles.swapDuration = -0.1;
+        expect(() => ConfigValidator.ValidateGame(negativeSwap)).toThrow(/animation\.tiles\.swapDuration/);
 
         const noBlast = loadGameConfig();
-        delete (noBlast.animation as any).blastDuration;
-        expect(() => ConfigValidator.ValidateGame(noBlast)).toThrow(/animation\.blastDuration/);
+        delete (noBlast.animation.blast as any).blastDuration;
+        expect(() => ConfigValidator.ValidateGame(noBlast)).toThrow(/animation\.blast\.blastDuration/);
 
         const noEasing = loadGameConfig();
-        noEasing.animation.fallEasing = '';
-        expect(() => ConfigValidator.ValidateGame(noEasing)).toThrow(/fallEasing/);
+        noEasing.animation.tiles.fallEasing = '';
+        expect(() => ConfigValidator.ValidateGame(noEasing)).toThrow(/animation\.tiles\.fallEasing/);
+    });
+
+    it('animation: кривые всех кадров и задержка цепочки проверяются', () => {
+        const noSwap = loadGameConfig();
+        noSwap.animation.tiles.swapEasing = '';
+        expect(() => ConfigValidator.ValidateGame(noSwap)).toThrow(/animation\.tiles\.swapEasing/);
+
+        const notString = loadGameConfig();
+        (notString.animation.board as any).appearEasing = 1;
+        expect(() => ConfigValidator.ValidateGame(notString)).toThrow(/animation\.board\.appearEasing/);
+
+        const noChain = loadGameConfig();
+        delete (noChain.animation.blast as any).blastChainDelay;
+        expect(() => ConfigValidator.ValidateGame(noChain)).toThrow(/animation\.blast\.blastChainDelay/);
+
+        const negativeChain = loadGameConfig();
+        negativeChain.animation.blast.blastChainDelay = -0.01;
+        expect(() => ConfigValidator.ValidateGame(negativeChain)).toThrow(/animation\.blast\.blastChainDelay/);
+    });
+
+    it('animation: показ и скрытие окон проверяются', () => {
+        const noOpen = loadGameConfig();
+        delete (noOpen.animation.dialogs as any).openDuration;
+        expect(() => ConfigValidator.ValidateGame(noOpen)).toThrow(/animation\.dialogs\.openDuration/);
+
+        const negativeFade = loadGameConfig();
+        negativeFade.animation.dialogs.maskFade = -0.01;
+        expect(() => ConfigValidator.ValidateGame(negativeFade)).toThrow(/animation\.dialogs\.maskFade/);
+
+        const noCloseEasing = loadGameConfig();
+        noCloseEasing.animation.dialogs.closeEasing = '';
+        expect(() => ConfigValidator.ValidateGame(noCloseEasing)).toThrow(/animation\.dialogs\.closeEasing/);
+    });
+
+    it('animation: такт HUD и всплывающее число очков проверяются', () => {
+        const noTick = loadGameConfig();
+        delete (noTick.animation.hud as any).tickSeconds;
+        expect(() => ConfigValidator.ValidateGame(noTick)).toThrow(/animation\.hud\.tickSeconds/);
+
+        const negativeGain = loadGameConfig();
+        negativeGain.animation.hud.scoreGainDuration = -0.01;
+        expect(() => ConfigValidator.ValidateGame(negativeGain)).toThrow(/animation\.hud\.scoreGainDuration/);
+
+        const noRise = loadGameConfig();
+        delete (noRise.animation.hud as any).scoreGainRise;
+        expect(() => ConfigValidator.ValidateGame(noRise)).toThrow(/animation\.hud\.scoreGainRise/);
+
+        const zeroFont = loadGameConfig();
+        zeroFont.animation.hud.scoreGainFontSize = 0;
+        expect(() => ConfigValidator.ValidateGame(zeroFont)).toThrow(/animation\.hud\.scoreGainFontSize/);
     });
 
     it('board.colors не должен содержать дубликатов', () => {

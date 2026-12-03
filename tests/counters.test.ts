@@ -2,17 +2,17 @@ import { MovesCounter, IMovesHandler } from '../assets/scripts/core/MovesCounter
 import { ScoreCounter, IScoreHandler } from '../assets/scripts/core/ScoreCounter';
 
 describe('ScoreCounter', () => {
-    it('копит очки и сообщает новое значение подписчику', () => {
+    it('копит очки и сообщает новое значение и прирост подписчику', () => {
         const score = new ScoreCounter();
-        const seen: number[] = [];
-        const handler: IScoreHandler = { OnScoreChanged: (value) => seen.push(value) };
+        const seen: Array<[number, number]> = [];
+        const handler: IScoreHandler = { OnScoreChanged: (value, gain) => seen.push([value, gain]) };
         score.AddHandler(handler);
 
         score.Add(30);
         score.Add(15);
 
         expect(score.Get()).toBe(45);
-        expect(seen).toEqual([30, 45]);
+        expect(seen).toEqual([[30, 30], [45, 15]]);
     });
 
     it('Add(0) не рассылает событие', () => {
@@ -34,7 +34,7 @@ describe('ScoreCounter', () => {
         score.Reset();
 
         expect(score.Get()).toBe(0);
-        expect(handler.OnScoreChanged).toHaveBeenCalledWith(0);
+        expect(handler.OnScoreChanged).toHaveBeenCalledWith(0, 0);
     });
 });
 

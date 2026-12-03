@@ -4,6 +4,7 @@ import { GameMode } from './GameMode';
 import { GameSession } from './GameSession';
 import { GameSessionFactory } from './GameSessionFactory';
 import { GameLevelBuilder } from './GameLevelBuilder';
+import { MatchKind } from './MatchParts';
 import { ITimeSource } from './TimeSource';
 
 export class GameContext {
@@ -38,8 +39,13 @@ export class GameContext {
         return this._levelBuilder.FieldCount;
     }
 
-    public CreateSession(mode: GameMode, level: number = 1, fieldVariant: number = 0): GameSession {
-        this._session = this._sessionFactory.Create(mode, Math.max(1, level), fieldVariant);
+    public CreateSession(
+        mode: GameMode,
+        level: number = 1,
+        fieldVariant: number = 0,
+        kind: MatchKind = MatchKind.Config
+    ): GameSession {
+        this._session = this._sessionFactory.Create(mode, Math.max(1, level), fieldVariant, kind);
         return this._session;
     }
 
