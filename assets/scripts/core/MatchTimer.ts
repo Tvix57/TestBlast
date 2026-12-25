@@ -1,10 +1,12 @@
 import { AbstractDispatcher } from './Dispatcher';
 import { ITimeSource } from './TimeSource';
 
+// См. docs/architecture/core/counters.md#ITimerHandler
 export interface ITimerHandler {
     OnTimeChanged(remainingSeconds: number, limitSeconds: number): void;
 }
 
+// См. docs/architecture/core/counters.md#match-timer
 export class MatchTimer extends AbstractDispatcher<ITimerHandler> {
     private _limit: number = 0;
     private _remaining: number = 0;

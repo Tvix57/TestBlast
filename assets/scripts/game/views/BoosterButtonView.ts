@@ -4,8 +4,8 @@ import { AnimationUtil } from '../ui/AnimationUtil';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/hud.md#booster-button-view
 export class BoosterButtonView extends cc.Component {
-    /** Клик по кнопке бустера: тип приезжает событием, панель решает, что с ним делать. */
     public static readonly CLICK: string = 'booster-button-click';
 
     @property(cc.Sprite)

@@ -41,7 +41,7 @@ describe('GameContext: сессия создаётся после выбора �
         expect(session.FieldVariant).toBe(0);
         expect(session.Seed).toBe(context.LevelBuilder.Resolve(1, 0).Seed);
         expect(session.Config.random.baseSeed).toBe(BASE_SEED);
-        expect(session.Rules.Config).toEqual(loadBoosterConfig());
+        expect(session.Rules.ConfigFile).toEqual(loadBoosterConfig());
     });
 
     it('CreateSession принимает любой режим', () => {
@@ -58,10 +58,10 @@ describe('GameContext: сессия создаётся после выбора �
         const context = createTestContext();
         context.CreateSession(GameMode.Blast);
 
-        expect(context.Session.Rules.Config).toEqual(loadBoosterConfig());
+        expect(context.Session.Rules.ConfigFile).toEqual(loadBoosterConfig());
         const next = context.Session.NextLevel();
         context.ReplaceSession(next);
-        expect(next.Rules.Config).toEqual(loadBoosterConfig());
+        expect(next.Rules.ConfigFile).toEqual(loadBoosterConfig());
     });
 
     it('NextLevel повышает уровень и сбрасывает вариант поля', () => {

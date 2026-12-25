@@ -1,10 +1,10 @@
 import { GameSession } from '../../core/GameSession';
 import { IMovesHandler } from '../../core/MovesCounter';
-import { ITimerHandler } from '../../core/MatchTimer';
 import { IScoreHandler } from '../../core/ScoreCounter';
 import { IHudView } from '../IHudView';
 
-export class HudController implements IScoreHandler, IMovesHandler, ITimerHandler {
+// См. docs/architecture/game/hud.md#hud-controller
+export class HudController implements IScoreHandler, IMovesHandler {
     private _view: IHudView;
     private _session: GameSession;
 
@@ -14,7 +14,6 @@ export class HudController implements IScoreHandler, IMovesHandler, ITimerHandle
 
         session.Score.AddHandler(this);
         session.Moves.AddHandler(this);
-        session.Timer.AddHandler(this);
 
         this.sync();
     }
@@ -22,19 +21,22 @@ export class HudController implements IScoreHandler, IMovesHandler, ITimerHandle
     public Dispose(): void {
         this._session.Score.RemoveHandler(this);
         this._session.Moves.RemoveHandler(this);
-        this._session.Timer.RemoveHandler(this);
     }
 
-    public OnScoreChanged(score: number): void {
+    public OnScoreChanged(score: number, gain: number): void {
         this._view.SetScore(score);
+        if (gain > 0) {
+            this._view.ShowScoreGain(gain);
+        }
     }
 
     public OnMovesChanged(left: number, limit: number): void {
-        this._view.SetMoves(left, limit);
+        this._view.SetMoves(left, limit > 0);
     }
 
-    public OnTimeChanged(remainingSeconds: number, limitSeconds: number): void {
-        this._view.SetTime(remainingSeconds, limitSeconds);
+    public RefreshTime(): void {
+        const timer = this._session.Timer;
+        this._view.SetTime(timer.Remaining, timer.Limit, timer.IsEnabled);
     }
 
     private sync(): void {
@@ -42,7 +44,7 @@ export class HudController implements IScoreHandler, IMovesHandler, ITimerHandle
 
         this._view.SetTarget(session.TargetScore);
         this._view.SetScore(session.Score.Get());
-        this._view.SetMoves(session.Moves.Left, session.Moves.Limit);
-        this._view.SetTime(session.Timer.Remaining, session.Timer.Limit);
+        this._view.SetMoves(session.Moves.Left, session.Moves.Limit > 0);
+        this.RefreshTime();
     }
 }

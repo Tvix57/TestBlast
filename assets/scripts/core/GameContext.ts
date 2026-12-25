@@ -7,6 +7,7 @@ import { GameLevelBuilder } from './GameLevelBuilder';
 import { MatchKind } from './MatchParts';
 import { ITimeSource } from './TimeSource';
 
+// См. docs/architecture/core/session/context-and-levels.md#game-context
 export class GameContext {
     private _levelBuilder: GameLevelBuilder;
     private _sessionFactory: GameSessionFactory;

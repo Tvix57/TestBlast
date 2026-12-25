@@ -1,15 +1,13 @@
 import { TransitionTable } from '../../core/state/TransitionTable';
 
+// См. docs/architecture/game/composition.md#MatchPhase
 export enum MatchPhase {
     Idle,
     Animating,
     Ended
 }
 
-/**
- * Поток матча в контроллере: идёт ли анимация хода и отдан ли финал сцене.
- * Таблица переходов держит правило «ввод — только между ходами, финал — один раз».
- */
+// См. docs/architecture/game/composition.md#match-flow
 export class MatchFlow {
     private readonly _table: TransitionTable<MatchPhase>;
 
@@ -25,7 +23,6 @@ export class MatchFlow {
         return this._table.Current;
     }
 
-    /** Ввод принимается только между ходами. */
     public get CanAcceptInput(): boolean {
         return this.Phase === MatchPhase.Idle;
     }
@@ -38,12 +35,10 @@ export class MatchFlow {
         return this._table.TryMove(MatchPhase.Idle);
     }
 
-    /** `true` ровно один раз: финал отдаётся сцене, пока ход не идёт, и больше не повторяется. */
     public TryEnd(): boolean {
         return this._table.TryMove(MatchPhase.Ended);
     }
 
-    /** Новый матч того же контроллера: сброс в начало. */
     public Reset(): void {
         this._table.Reset(MatchPhase.Idle);
     }

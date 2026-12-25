@@ -4,10 +4,9 @@ import { DialogType, IDialogActions, IDialogOptions, IDialogView } from './IDial
 
 const { ccclass, property } = cc._decorator;
 
-/** База диалога: затемнение, панель, закрытие по фону и подтверждение. */
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-view
 export class DialogView extends cc.Component implements IDialogView {
-    /** Запрос на закрытие: окно само не решает, можно ли закрыться — решает менеджер. */
     public static readonly CLOSE_REQUEST: string = 'dialog-close-request';
 
     @property({ type: cc.Node, visible: true })
@@ -113,7 +112,6 @@ export class DialogView extends cc.Component implements IDialogView {
         return true;
     }
 
-    /** Длительности и кривые показа/скрытия: их выбирает контроллер, вид лишь применяет. */
     public SetAnimation(animation: IDialogAnimationConfig | null): void {
         this._animation = animation;
     }
@@ -162,7 +160,6 @@ export class DialogView extends cc.Component implements IDialogView {
         this.runAction(actions ? actions.OnConfirm : null);
     }
 
-    /** Одноразовое действие диалога: окно закрывается, затем выполняется колбэк. */
     protected runAction(callback: (() => void) | null): void {
         if (this._handled) {
             return;
@@ -175,7 +172,6 @@ export class DialogView extends cc.Component implements IDialogView {
         });
     }
 
-    /** Действия окна приезжают с опциями: своих полей-колбэков вид не хранит. */
     private actions(): IDialogActions | null {
         return this.Options.Actions || null;
     }

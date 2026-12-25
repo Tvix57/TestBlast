@@ -5,28 +5,26 @@ import { MovesCounter } from '../MovesCounter';
 import { IRandom } from '../Random';
 import { ScoreCounter } from '../ScoreCounter';
 import { SuperTileSpawner } from '../SuperTileSpawner';
-import { ITurnHooks } from './TurnHooks';
-import { ITurnRules } from './TurnRules';
+import { ITurnHooks } from './ITurnHooks';
+import { ITurnRules } from './ITurnRules';
 
-/** Части сессии, нужные любому ходу: их готовит `GameSessionBuilder` к третьей фазе. */
-export interface ITurnContextParts {
+// См. docs/architecture/core/turn/pipeline.md#ITurnSetupParts
+export interface ITurnSetupParts {
     readonly Board: Board;
     readonly TurnRules: ITurnRules;
     readonly Rules: BoosterRules;
     readonly Score: ScoreCounter;
     readonly Moves: MovesCounter;
     readonly Boosters: BoosterInventory;
-    readonly Hooks: ITurnHooks;
-    /** Генератор сессии: один на доску и спавнер супер-тайлов. */
     readonly Random: IRandom;
 }
 
-/**
- * Контекст хода: неподвижный набор частей сессии, который получают фичи.
- *
- * Собирается один раз при создании стратегии: сам ход живёт в `ITurnDraft`,
- * поэтому контекст не меняется от хода к ходу.
- */
+// См. docs/architecture/core/turn/pipeline.md#ITurnContextParts
+export interface ITurnContextParts extends ITurnSetupParts {
+    readonly Hooks: ITurnHooks;
+}
+
+// См. docs/architecture/core/turn/pipeline.md#turn-context
 export class TurnContext {
     public readonly Board: Board;
     public readonly TurnRules: ITurnRules;
@@ -48,7 +46,6 @@ export class TurnContext {
         this.Spawner = new SuperTileSpawner(parts.Board, parts.Rules, parts.Random);
     }
 
-    /** Минимальный размер группы: ниже него клик по обычным тайлам отклоняется. */
     public get MinGroupSize(): number {
         return this.TurnRules.MinGroupSize;
     }

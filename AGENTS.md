@@ -1,52 +1,43 @@
 # Рабочий флоу проекта TestBlast
 
-Этот файл — источник правил для разработки и AI-ассистентов в этом проекте.
-Поверх него действуют инструкции WF-папки (раздел «“Рабочий флоу” — это инструкции в WF-папке»).
-Перед изменениями кода прочитай правила ниже и следуй им.
+Этот файл — источник правил разработки и AI-ассистентов в этом проекте. Поверх него действуют общие
+правила WF-папки (раздел «Рабочий флоу»). Перед изменением кода прочитай правила ниже.
 
 ## «Рабочий флоу» — это инструкции в WF-папке
 
-Когда Пользователь говорит «рабочий флоу», «флоу», «по флоу», «по инструкциям флоу» — речь идёт
-**об инструкциях в папке `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF`** (WF-папка инструкций
-агентов, лежит вне рабочих каталогов проектов). Эти инструкции действуют и в текущем проекте
-TestBlast: их читают и им следуют так же, как правилам этого файла. Правила TestBlast ниже уточняют
-WF в области этого проекта и не отменяют его молча.
+«Рабочий флоу», «флоу», «по инструкциям флоу» — инструкции в папке `../Tank_agent-Claude-Deepseek-_WF`
+(на macOS-хосте; в контейнере та же папка смонтирована как `/wf`). В рабочем дереве этой папки открыта
+ветка проекта `my_first_game`, общие правила лежат в ветке `main`. Если один путь не открывается,
+проверять второй, а не создавать папку заново.
 
-Где что лежит (в рабочем дереве сейчас ветка проекта `my_first_game`; общие правила — в `main`):
-
-- `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF/README.md` — устройство WF-папки: ветки, раскладка
-  (`Client/`, `Server/`, `tools/`), как папка подключается к рабочим каталогам (симлинки, контейнер).
-- `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF/CLAUDE.md` — общие правила, не привязанные к проекту:
-  язык общения (ответы по-русски), явное «Пользователь»/«ИИ» вместо безличных местоимений, проверка
-  на противоречие с ранее принятыми решениями, порядок вопросов, ограничение на развёрнутые
-  комментарии в коде, пайплайн команд агентов и когда в него входить.
-- `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF/Client/CLAUDE.md` — правила клиентского проекта
-  (Cocos Creator 3.8.8); `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF/Client/AGENTS.md` — та же копия
-  для агентов, читающих `AGENTS.md`.
+- `CLAUDE.md` — общие правила, не привязанные к проекту: язык общения, «Пользователь»/«ИИ», проверка
+  на противоречие с ранее принятыми решениями, порядок вопросов, ограничение комментариев в коде,
+  пайплайн команд агентов и когда в него входить.
+- `README.md` — ветки WF-папки, раскладка `Client/` и `tools/`, подключение к рабочим каталогам.
+- `Client/CLAUDE.md` — правила другого проекта (`my_first_game`, Cocos Creator 3.8.8). Проектные
+  правила TestBlast лежат в этом файле; из `Client/CLAUDE.md` берутся только общие практики.
 
 Как с этим обращаться:
 
-- Начинать работу с чтения `README.md` и `CLAUDE.md` нужного уровня (общий → клиентский), если в этой
-  сессии WF ещё не читался. Для мелких точечных правок достаточно правил этого файла и клиентского
-  `CLAUDE.md`, пайплайн команд агентов без явного указания Пользователя не запускать.
+- Начинать работу с чтения `CLAUDE.md` WF-папки, если в этой сессии он ещё не читался. Для мелких
+  точечных правок достаточно правил этого файла. Пайплайн команд агентов без явной команды
+  Пользователя не запускать.
 - Конфликт WF-правила с правилом этого файла не решать молча: назвать оба правила и спросить.
   Общее WF-правило действует везде; проектное правило TestBlast только уточняет его.
-- WF-инструкции правятся **только в самой WF-папке**: там источник истины — `CLAUDE.md`, а
-  `AGENTS.md` и `.deepseek/instructions/project.md` генерируются конвертером
-  (`python3 .deepseek/scripts/convert.py export`). Копии WF-инструкций внутрь TestBlast не кладутся,
-  в `.gitignore`/`.git/info/exclude` этого проекта они не прописываются.
-- Путь `/Users/dmitry/Tank_agent-Claude-Deepseek-_WF` — вариант для macOS-хоста; в контейнере та же
-  папка смонтирована как `/wf`, а рабочие каталоги — `/workspace/client` и `/workspace/server`.
-  Если один путь не открывается, проверять второй, а не создавать папку заново.
-- Стек в WF-описании клиента — Cocos Creator 3.8.8, а TestBlast — Cocos Creator 2.x. Практики из WF
-  переносятся с пересчётом имён API по таблице «UI в Cocos: Widget, Layout, Button» в этом файле.
+- Общие инструкции правятся только в WF-папке, этот файл — здесь же, в TestBlast. Копии
+  WF-инструкций внутрь TestBlast не кладутся и в `.gitignore`/`.git/info/exclude` не прописываются.
+- TestBlast работает на Cocos Creator 2.4.15. Практики из WF (Cocos 3.8.8) переносятся с пересчётом
+  имён API по таблице «UI в Cocos: Widget, Layout, Button» ниже.
 
 ## Режим работы: действия — только по явной команде
 
-- По умолчанию ассистент **не выполняет действий**: не правит файлы, не запускает команды, не меняет состояние репозитория.
-- «Опиши», «объясни», «расскажи», «проанализируй», «почему», «что дальше по плану» — это **вопросы на описание или анализ**. Ответ — текст; код, файлы и тесты не трогаются.
-- Для ответа на вопрос допустимо только чтение: просмотр файлов, поиск по коду, `git status` / `git diff` / `git log`.
-- Явная команда — это глагол действия: «сделай», «добавь», «исправь», «удали», «переименуй», «запусти», «продолжай по плану».
+- По умолчанию ассистент не выполняет действий: не правит файлы, не запускает команды, не меняет
+  состояние репозитория.
+- «Опиши», «объясни», «расскажи», «проанализируй», «почему», «что дальше по плану» — вопросы на
+  описание или анализ. Ответ — текст; код, файлы и тесты не трогаются. Для ответа допустимо только
+  чтение: файлы, поиск по коду, `git status` / `git diff` / `git log`.
+- Явная команда — глагол действия: «сделай», «добавь», «исправь», «удали», «переименуй», «запусти»,
+  «продолжай по плану».
 - Если для ответа нужны изменения — сначала описать, что и где будет изменено, и дождаться команды.
 - Если команда допускает разные трактовки — уточнить, а не выбирать молча.
 
@@ -55,35 +46,29 @@ WF в области этого проекта и не отменяют его �
 ```bash
 npm run typecheck:assets
 npm run typecheck:test
-npm test
+npm test            # включает tests/assets.test.ts: проверка prefab и сцен
 npm run build:web   # если менялись ассеты, сцены или prefab-структура
 ```
 
+`npm run verify` вызывает эти же шаги и затем `npm run assets:check`. Скрипт `tools/validate-assets.py`
+в репозитории отсутствует, поэтому `verify` падает на последнем шаге.
+
 ## TypeScript: функции принадлежат классам
 
-В прикладном коде `assets/scripts/**` не должно быть самостоятельных функций.
+В прикладном коде `assets/scripts/**` нет самостоятельных функций: запрещены `function f() {}`,
+`export function f() {}` и `const f = () => {}`. Любая функция — метод класса. Метод без обращения к
+состоянию — `public static`, со состоянием — метод экземпляра. Связанные утилиты живут в одном классе,
+а не разбросаны по модулю. Инлайн-колбэки внутри методов (`map`, `filter`, `forEach`, обработчики
+событий) разрешены.
 
-- Запрещены объявления вида:
-  ```ts
-  function DoSomething(): void {}
-  export function DoSomething(): void {}
-  const DoSomething = () => {};
-  ```
-- Любая функция обязана быть методом класса.
-- Если для выполнения функции не нужен объект — это должен быть `public static` метод:
-  ```ts
-  export class GameModeOptions {
-      public static Find(mode: GameMode): IGameModeOption | null { ... }
-  }
-  ```
-- Если нужен доступ к состоянию — обычный метод экземпляра.
-- Несколько связанных утилит группируются в один класс, а не разбрасываются по модулю.
-- Инлайн-колбэки внутри методов разрешены (`map`, `filter`, `forEach`, обработчики событий).
-- Перед завершением задачи проверь отсутствие свободных функций:
-  ```bash
-  grep -R "^export function \|^function " assets/scripts
-  ```
-  Команда должна не находить совпадений.
+```ts
+export class GameModeOptions {
+    public static Find(mode: GameMode): IGameModeOption | null { ... }
+}
+```
+
+Проверка перед завершением задачи: `grep -R "^export function \|^function " assets/scripts` не находит
+совпадений.
 
 ## Границы слоёв
 
@@ -95,12 +80,12 @@ npm run build:web   # если менялись ассеты, сцены или 
 
 ## UI в Cocos: Widget, Layout, Button
 
-Проект — Cocos Creator 2.x (глобальный `cc`, типы в `creator.d.ts`, движок в сборке `docs/cocos2d-js-min.*.js`).
-Референс 3.x — проект `muskoffice` (`/Users/dmitry/OJR/DNKO/muskoffice`, Creator 3.8.1, `import { ... } from 'cc'`,
-исходники движка 3.8.8: `/Applications/Cocos/Creator/3.8.8/CocosCreator.app/Contents/Resources/resources/3d/engine/cocos/ui/`).
+Проект — Cocos Creator 2.4.15 (глобальный `cc`, типы в `creator.d.ts`, копия движка —
+`build/cocos2d-js-min.js`). Референс 3.8.8 — исходники движка
+`/Applications/Cocos/Creator/3.8.8/CocosCreator.app/Contents/Resources/resources/3d/engine/cocos/ui/`.
 Механика в 2.x и 3.x одна, отличаются только имена API.
 
-| Что | Cocos 2.x (этот проект) | Cocos 3.x (muskoffice) |
+| Что | Cocos 2.x (этот проект) | Cocos 3.8.8 |
 | --- | --- | --- |
 | Импорт | глобальный `cc` | `import { Button, Widget, Layout } from 'cc'` |
 | Объявление | `@property(cc.Button)` | `@property(Button)` |
@@ -111,90 +96,67 @@ npm run build:web   # если менялись ассеты, сцены или 
 
 ### Разметка: Widget и Layout
 
-- `cc.Widget` (2.x) / `Widget` (3.x) — позиция и растяжение **самого узла** относительно `target`
-  (по умолчанию родитель; `target` можно переключить на другой узел-ориентир).
-  - привязки: `isAlignTop/isAlignBottom/isAlignLeft/isAlignRight/isAlignHorizontalCenter/isAlignVerticalCenter`;
-  - отступы: `top/bottom/left/right/horizontalCenter/verticalCenter`;
-  - `isAbsoluteTop/…` — отступ в пикселях (`true`) или в долях размера target (2.x/3.x);
-  - `alignMode`: `Widget.AlignMode.ONCE / ON_WINDOW_RESIZE / ALWAYS`; по умолчанию `ON_WINDOW_RESIZE`,
-    в 3.8 внутреннее значение по умолчанию — тоже `ON_WINDOW_RESIZE`;
-  - ручной пересчёт — `widget.updateAlignment()` (нужен после программной смены target/отступов,
-    muskoffice: `ManualAlign.updateAlignment` рекурсивно обходит детей после динамической сборки UI).
-- `cc.Layout` (2.x) / `Layout` (3.x) — позиции **детей** внутри контейнера.
-  - `type`: `Layout.Type.NONE / HORIZONTAL / VERTICAL / GRID` (в 3.x enum называется `LayoutType`,
-    но доступен и как `Layout.Type`);
-  - `resizeMode`: `Layout.ResizeMode.NONE / CONTAINER / CHILDREN` (3.x — `LayoutResizeMode`/`Layout.ResizeMode`);
-  - `cellSize`, `startAxis`, `paddingLeft/Right/Top/Bottom`, `spacingX/Y`,
-    `horizontalDirection/verticalDirection`, `affectedByScale`;
-  - пересчёт — `layout.updateLayout()`; в 3.x есть `layout.updateLayout(true)` (принудительно, сразу);
-  - без явного вызова пересчёт происходит на следующем кадре (`DirectorEvent.AFTER_UPDATE`)
-    или при `childrenSiblingOrderChanged`.
-- Разделение ответственности: Layout двигает детей, Widget двигает сам узел. Не вешать Widget на ребёнка
-  внутри Layout по той же оси — Layout перезапишет его позицию на следующем пересчёте.
-- Размер узла (и, значит, зона клика) — это `contentSize` UITransform; Layout/Widget меняют его во время работы,
-  поэтому кнопки и хит-зоны не нужно «пересчитывать» руками.
+- `cc.Widget` двигает сам узел относительно `target` (по умолчанию родитель): привязки
+  `isAlignTop/isAlignBottom/isAlignLeft/isAlignRight/isAlignHorizontalCenter/isAlignVerticalCenter`,
+  отступы `top/bottom/left/right/horizontalCenter/verticalCenter`, `isAbsoluteTop/…` — пиксели (`true`)
+  или доли размера target, `alignMode` — `ONCE / ON_WINDOW_RESIZE / ALWAYS` (по умолчанию
+  `ON_WINDOW_RESIZE`). Пересчёт — `widget.updateAlignment()`, он нужен после программной смены target
+  и отступов.
+- `cc.Layout` двигает детей контейнера: `type` — `NONE / HORIZONTAL / VERTICAL / GRID`, `resizeMode` —
+  `NONE / CONTAINER / CHILDREN`, поля `cellSize`, `startAxis`, `paddingLeft/Right/Top/Bottom`,
+  `spacingX/Y`, `horizontalDirection/verticalDirection`, `affectedByScale`. Пересчёт —
+  `layout.updateLayout()`. Без вызова пересчёт идёт на следующем кадре (`DirectorEvent.AFTER_UPDATE`)
+  или при `childrenSiblingOrderChanged`.
+- Layout двигает детей, Widget двигает сам узел. Widget на ребёнке внутри Layout по той же оси не
+  вешать: Layout перезапишет позицию на следующем пересчёте.
+- Размер узла и, значит, зона клика — `contentSize`. Layout и Widget меняют его во время работы.
 
 ### Button: как реально работает клик
 
-Компонент на узле кнопки: `cc.Button` (2.x) / `Button` (3.x).
+Компонент на узле кнопки: `cc.Button`. Свойства: `interactable` (по умолчанию `true`), `transition`
+(`NONE / COLOR / SPRITE / SCALE`), `target` (по умолчанию свой узел), `zoomScale`, цвета и спрайты
+состояний, `clickEvents` (`Component.EventHandler[]`).
 
-- Свойства: `interactable` (по умолчанию `true`), `transition` (`Transition.NONE / COLOR / SPRITE / SCALE`),
-  `target` (по умолчанию свой узел), `duration`, `zoomScale`,
-  цвета `normalColor/pressedColor/hoverColor/disabledColor`, спрайты `normalSprite/pressedSprite/hoverSprite/disabledSprite`,
-  `clickEvents` (`Component.EventHandler[]`).
-- Button сам подписывается на события своего узла: `TOUCH_START`, `TOUCH_MOVE`, `TOUCH_END`, `TOUCH_CANCEL`
-  (+ `MOUSE_ENTER/MOUSE_LEAVE`; в 3.x ещё XR-события).
-- `TOUCH_START` (`_onTouchBegan`): если `interactable === false` или `!enabledInHierarchy` — выход сразу,
-  иначе `_pressed = true` и `event.propagationStopped = true`.
-- `TOUCH_MOVE` (`_onTouchMove`): только визуал — `hitTest` решает `PRESSED` или `NORMAL`; `_pressed` не сбрасывается.
-- `TOUCH_END` (`_onTouchEnded`): если `_pressed` — сначала `clickEvents` (обработчики из инспектора,
-  аргументы `(event, customEventData)`), затем `node.emit('click', button)`; и в 2.x, и в 3.x
-  аргумент — сам компонент `Button`, координаты клика так не получить.
-- `TOUCH_CANCEL` (`_onTouchCancel`): `_pressed = false`, клика нет.
-- Следствия, которые ломают UI при невнимательной вёрстке:
-  - клик сработает, даже если палец ушёл с кнопки и отпущен вне её (TOUCH_END всё равно приходит на узел);
-    для свайпов слушаем `TOUCH_END` на родителе/доске, а не на кнопках;
-  - `interactable = false` — это не только «серый вид»: `TOUCH_START` выходит до `propagationStopped`,
-    клика нет, касание уходит родителю; чтобы область вообще не пропускала ввод — `cc.BlockInputEvents` (2.x/3.x);
-  - Button глушит всплытие своего касания (`propagationStopped = true`), поэтому `TOUCH_*` на родителе
-    для этого касания не сработает;
-  - хит-зона = размер узла (`_hitTest` по `contentSize`); `Sprite` не обязателен, но размер должен быть > 0.
-- Подписка из кода:
-  - 2.x: `button.node.on('click', this.onBlastClick, this)`; отписка в `onDestroy` — `off` с **тем же** handler и target.
-    `cc.Node.EventType.CLICK` в 2.x не существует, событие строковое;
-  - 3.x: `button.node.on(Button.EventType.CLICK, this.onBlastClick, this)` (`ButtonEventType.CLICK = 'click'`);
-  - `clickEvents.push(new cc.Component.EventHandler())` / `new EventHandler()` — только когда нужен вызов
-    по имени из инспектора; в коде предпочитаем `node.on` (типизировано и легко отписаться).
-- Паттерн проекта: View держит `@property(cc.Button)`, подписывается в `onLoad` (или через хелперы
-  `DialogView.BindConfirmButton/BindMenuButton`), отписывается в `onDestroy`, состояние кнопки показывает
-  через `button.interactable` (в muskoffice это инкапсулирует `ButtonStateComponent.SetState`), а не через
-  `node.active`/`enabled`. Само значение флага вычисляет контроллер — см. «View: только захват действия
-  и отображение».
-- Проверки: `tests/assets.test.ts` требует `cc.Button` на узле и заполненные свойства View
-  (`blastButton`, `match3Button`, `playButton`, …); в юнит-тестах вид подменяется объектом
+- Button подписан на события своего узла: `TOUCH_START`, `TOUCH_MOVE`, `TOUCH_END`, `TOUCH_CANCEL`,
+  `MOUSE_ENTER`/`MOUSE_LEAVE`. `TOUCH_START`: при `interactable === false` или `!enabledInHierarchy`
+  обработчик выходит сразу и касание не захватывает; иначе ставит `_pressed = true` и
+  `event.propagationStopped = true`. `TOUCH_MOVE` меняет только вид (`PRESSED` или `NORMAL`). `TOUCH_END`:
+  если `_pressed`, то сначала `clickEvents`, затем `node.emit('click', button)`. Аргумент — компонент
+  `Button`: координат клика так не получить. `TOUCH_CANCEL`: `_pressed = false`, клика нет.
+- Клик срабатывает и тогда, когда палец ушёл с кнопки: `TOUCH_END` всё равно приходит на узел. Свайпы
+  слушать на родителе или доске, а не на кнопках.
+- `interactable = false` — не только «серый вид»: клика нет, касание уходит родителю. Перекрыть ввод
+  целиком — `cc.BlockInputEvents`. Button глушит всплытие своего касания, поэтому `TOUCH_*` родителя для
+  этого касания не сработает.
+- Хит-зона — размер узла (`_hitTest` по `contentSize`); `Sprite` не обязателен, но размер должен быть
+  больше нуля.
+- Подписка: `button.node.on('click', this.onBlastClick, this)` в `onLoad`, отписка в `onDestroy` тем же
+  handler и target. `cc.Node.EventType.CLICK` в 2.x нет: событие строковое. `clickEvents` — только для
+  вызова по имени из инспектора; в коде предпочитать `node.on`.
+- Паттерн проекта: View держит `@property(cc.Button)`, подписка в `onLoad` или через
+  `DialogView.BindConfirmButton`/`BindMenuButton`; состояние кнопки показывает `button.interactable`, а не
+  `node.active`/`enabled`. Флаг вычисляет контроллер.
+- `tests/assets.test.ts` требует `cc.Button` на узле и заполненные свойства View (`blastButton`,
+  `match3Button`, `playButton`, …); в юнит-тестах вид подменяется объектом
   `{ interactable, node: { on, off } }`.
 
 ### View: только захват действия и отображение
 
-- Класс `*View` не решает «можно или нельзя»: в нём нет логических проверок доступности функционала,
-  состояния сессии, лимитов, правил режима и прочих условий бизнес-логики. Нет `if` вида
-  «режим недоступен», «ходов не осталось», «бустеров нет» — это не дело вида.
-- Роль View — ровно две вещи: поймать действие игрока (клик, свайп) и показать отклик системы на него.
-  Публичные методы вида (`SetTexts`, `SetModeEnabled`, `SetCount`, `SetResult`) принимают **готовые**
+- В `*View` нет проверок бизнес-логики: доступности режима, состояния сессии, лимитов, наличия
+  бустеров. Роль View — поймать действие игрока (клик, свайп) и показать отклик системы.
+- Публичные методы вида (`SetTexts`, `SetModeEnabled`, `SetCount`, `SetResult`) принимают готовые
   значения и раскладывают их по виджетам: `label.string`, `button.interactable`, `node.opacity`.
-- Решение принимает контроллер (`MainSceneController`, `DialogsController`, `*Controller`): он владеет
-  каталогом (`GameModeOptions`), сессией и её состоянием и передаёт виду готовые флаги и тексты.
-  View лишь применяет флаг: `SetModeEnabled(mode, enabled)` — не более.
-- Пример: `MainMenuDialogView.onMatch3Click` только запускает `GameMode.Match3`; «режим закрыт» отсекает
-  `MainSceneController.selectMode` (`GameModeOptions.IsAvailable`), а `DialogsController` заранее гасит
-  кнопку через `SetModeEnabled` и собирает подсказку через `TextUtil.BuildModeHint`.
-- Хендлеры кнопок — явные методы на каждое действие (`onBlastClick`, `onMatch3Click`), подписка
-  `node.on('click', this.onXxxClick, this)` в `onLoad`, отписка в `onDestroy`. Обобщённые таблицы
-  биндингов (`bindings`, `_handlers`, `bindModeButtons()`) ради двух кнопок — лишняя абстракция.
-- Проверки на `null`/`isValid` у `@property` — это защита от незаполненного префаба, а не логика: они
-  допустимы и нужны.
-- Проверка соблюдения правила: в `assets/scripts/game/**/*View.ts` не должно быть обращений к правилам
-  и каталогам (`GameModeOptions`, `BoosterRules`, `session.State`, лимиты) — только к своим виджетам.
+- Решение принимает контроллер (`MainSceneController`, `DialogsController`): он владеет каталогом
+  `GameModeOptions` и сессией. Пример: `MainMenuDialogView.onMatch3Click` только запускает
+  `GameMode.Match3`; закрытый режим отсекает `MainSceneController.selectMode`
+  (`GameModeOptions.IsAvailable`), а `DialogsController` гасит кнопку через `SetModeEnabled` и собирает
+  подсказку через `TextUtil.BuildModeHint`.
+- Хендлеры кнопок — явные методы на действие (`onBlastClick`, `onMatch3Click`), подписка
+  `node.on('click', this.onXxxClick, this)`. Обобщённые таблицы биндингов (`bindings`, `_handlers`,
+  `bindModeButtons()`) ради двух кнопок — лишняя абстракция.
+- Проверки `null`/`isValid` у `@property` — защита от незаполненного префаба, а не логика.
+- Проверка правила: в `assets/scripts/game/**/*View.ts` нет обращений к `GameModeOptions`, `BoosterRules`,
+  `session.State` и лимитам.
 
 ## Правила изменений
 

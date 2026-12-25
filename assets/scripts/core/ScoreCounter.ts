@@ -1,10 +1,11 @@
 import { AbstractDispatcher } from './Dispatcher';
 
+// См. docs/architecture/core/counters.md#IScoreHandler
 export interface IScoreHandler {
-    /** `gain` — прирост счёта этим событием: 0 у сброса и у повторной рассылки того же значения. */
     OnScoreChanged(score: number, gain: number): void;
 }
 
+// См. docs/architecture/core/counters.md#score-counter
 export class ScoreCounter extends AbstractDispatcher<IScoreHandler> {
     private _score: number = 0;
 

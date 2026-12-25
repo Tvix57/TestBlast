@@ -59,7 +59,7 @@ describe('Golden: сценарии хода', () => {
         expect(result.Steps.slice(0, 3).map((step) => step.Type)).toEqual([
             TurnStepType.Blast, TurnStepType.DropTiles, TurnStepType.Refill
         ]);
-        const points = 25 * game.Rules.Config.boosters.filter((item) => item.type === BoosterType.Bomb)[0]
+        const points = 25 * game.Rules.ConfigFile.boosters.filter((item) => item.type === BoosterType.Bomb)[0]
             .effect.scorePerTile;
         expect(game.Score.Get()).toBe(points);
         expect(game.Boosters.GetCount(BoosterType.Bomb)).toBe(2);

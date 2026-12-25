@@ -4,15 +4,15 @@ import { DialogView } from './DialogView';
 
 const { ccclass, property } = cc._decorator;
 
-/** Связка «режим — виджеты пункта»: перечисление вёрстки префаба, а не правило режима. */
+// См. docs/architecture/game/dialogs.md#IModeWidgets
 interface IModeWidgets {
     Mode: GameMode;
     Button: cc.Button;
     Label: cc.Label;
 }
 
-/** Главное меню: ловит выбор режима и показывает решение контроллера, своих проверок не делает. */
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-views
 export class MainMenuDialogView extends DialogView {
     @property(cc.Label)
     public hintLabel: cc.Label = null;
@@ -29,7 +29,6 @@ export class MainMenuDialogView extends DialogView {
     @property(cc.Label)
     public match3Label: cc.Label = null;
 
-    /** Чекбокс вида матча: вид лишь показывает флаг, выбранное значение читает контроллер. */
     @property(cc.Toggle)
     public endlessToggle: cc.Toggle = null;
 
@@ -63,7 +62,6 @@ export class MainMenuDialogView extends DialogView {
         this.setText(this.endlessLabel, kindTitle);
     }
 
-    /** Заголовок пункта меню: текст приходит из каталога, вид только раскладывает его по виджетам. */
     public SetModeTitle(mode: GameMode, title: string): void {
         const widgets = this.findWidgets(mode);
         if (widgets) {
@@ -78,7 +76,6 @@ export class MainMenuDialogView extends DialogView {
         }
     }
 
-    /** Флаг вида матча: значение приходит от контроллера, своего решения вид не принимает. */
     public SetMatchKind(kind: MatchKind): void {
         this._matchKind = kind;
         if (this.endlessToggle) {
@@ -86,7 +83,6 @@ export class MainMenuDialogView extends DialogView {
         }
     }
 
-    /** Клик по кнопке режима — единственное решение вида: какой `GameMode` запросить. */
     protected onBlastClick(): void {
         this.selectMode(GameMode.Blast);
     }
@@ -95,7 +91,6 @@ export class MainMenuDialogView extends DialogView {
         this.selectMode(GameMode.Match3);
     }
 
-    /** Действие выбора режима приезжает с опциями окна, своего поля-колбэка вид не хранит. */
     private selectMode(mode: GameMode): void {
         const onSelect = this.Options.OnSelectMode;
         const kind = this.currentMatchKind();
@@ -109,7 +104,6 @@ export class MainMenuDialogView extends DialogView {
         return this.endlessToggle.isChecked ? MatchKind.Endless : MatchKind.Config;
     }
 
-    /** Виджеты пункта по режиму: сопоставление вёрстки, режимы оно не перечисляет по правилам. */
     private findWidgets(mode: GameMode): IModeWidgets | null {
         const widgets = this.modeWidgets();
         for (let index = 0; index < widgets.length; index++) {
@@ -120,7 +114,6 @@ export class MainMenuDialogView extends DialogView {
         return null;
     }
 
-    /** Пары «режим — виджеты» из `@property`: карта строится по факту, порядок вызовов не важен. */
     private modeWidgets(): IModeWidgets[] {
         return [
             { Mode: GameMode.Blast, Button: this.blastButton, Label: this.blastLabel },

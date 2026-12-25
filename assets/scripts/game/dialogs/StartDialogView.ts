@@ -3,6 +3,7 @@ import { DialogView } from './DialogView';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-views
 export class StartDialogView extends DialogView {
     @property(cc.Label)
     public titleLabel: cc.Label = null;

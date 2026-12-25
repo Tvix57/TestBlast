@@ -2,8 +2,8 @@ import { DialogView } from './DialogView';
 
 const { ccclass, property } = cc._decorator;
 
-/** Пауза матча: продолжить игру или выйти в главное меню. */
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-views
 export class PauseDialogView extends DialogView {
     @property(cc.Label)
     public titleLabel: cc.Label = null;

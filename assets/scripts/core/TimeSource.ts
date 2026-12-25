@@ -1,15 +1,9 @@
-/**
- * Источник текущего времени для ядра: миллисекунды.
- *
- * Ядро не обращается к `Date.now()` напрямую — зависимость приходит объектом
- * в конструктор, поэтому в игре работают системные часы, а в тестах управляемые.
- */
+// См. docs/architecture/core/determinism.md#ITimeSource
 export interface ITimeSource {
-    /** Текущее время в миллисекундах. */
     Now(): number;
 }
 
-/** Системные часы: реальное время процесса. */
+// См. docs/architecture/core/determinism.md#time-source
 export class SystemTimeSource implements ITimeSource {
     public Now(): number {
         return Date.now();

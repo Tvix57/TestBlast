@@ -1,4 +1,4 @@
-/** Единственный тип тайла: обычный цвет или супер-тайл. */
+// См. docs/architecture/core/model.md#TileType
 export enum TileType {
     Blue = 'blue',
     Red = 'red',
@@ -11,7 +11,7 @@ export enum TileType {
     VerticalBlast = 'vertical_blast'
 }
 
-/** Обычные цвета: из них собирается палитра поля (`board.colors`). */
+// См. docs/architecture/core/model.md#COLOR_TILE_TYPES
 export const COLOR_TILE_TYPES: TileType[] = [
     TileType.Blue,
     TileType.Red,
@@ -20,7 +20,7 @@ export const COLOR_TILE_TYPES: TileType[] = [
     TileType.Purple
 ];
 
-/** Супер-тайлы: эффект берётся из `superTiles.effects` по значению типа. */
+// См. docs/architecture/core/model.md#SUPER_TILE_TYPES
 export const SUPER_TILE_TYPES: TileType[] = [
     TileType.Bomb,
     TileType.BombMax,
@@ -28,7 +28,7 @@ export const SUPER_TILE_TYPES: TileType[] = [
     TileType.VerticalBlast
 ];
 
-/** Тайл поля. Тип один: либо цвет, либо супер-тайл; супер-тайл в обычные группы не входит. */
+// См. docs/architecture/core/model.md#tile
 export class Tile {
     public readonly Id: number;
     public readonly Type: TileType;

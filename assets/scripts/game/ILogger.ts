@@ -1,4 +1,4 @@
-/** Порт отчёта об ошибке: `game/` не знает, куда он уходит — в движок, консоль или тестовый фейк. */
+// См. docs/architecture/game/composition.md#ILogger
 export interface ILogger {
     Error(message: string): void;
 }

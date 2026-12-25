@@ -7,6 +7,7 @@ import { MatchTimer } from '../MatchTimer';
 import { MovesCounter } from '../MovesCounter';
 import { ScoreCounter } from '../ScoreCounter';
 
+// См. docs/architecture/core/instructions.md#IGameSessionContext
 export interface IGameSessionContext {
     readonly Board: Board;
     readonly Config: IGameConfig;
@@ -19,6 +20,7 @@ export interface IGameSessionContext {
     readonly Goals: IWinGoalInstruction[];
 }
 
+// См. docs/architecture/core/instructions.md#IWinGoalInstruction
 export interface IWinGoalInstruction {
     GetProgress(context: IGameSessionContext): number;
     GetTarget(context: IGameSessionContext): number;
@@ -26,20 +28,17 @@ export interface IWinGoalInstruction {
     Describe(context: IGameSessionContext): string;
 }
 
+// См. docs/architecture/core/instructions.md#IWinConditionInstruction
 export interface IWinConditionInstruction {
     IsSatisfied(context: IGameSessionContext): boolean;
 }
 
+// См. docs/architecture/core/instructions.md#ILoseConditionInstruction
 export interface ILoseConditionInstruction {
     IsSatisfied(context: IGameSessionContext): boolean;
 }
 
-/**
- * Правила режима, собранные под текущий матч.
- *
- * `Interactions` — словарь допустимых взаимодействий: чего в нём нет, то сессия отклоняет
- * ещё до обращения к стратегии. Механику самих действий задаёт стратегия хода (`ITurnResolver`).
- */
+// См. docs/architecture/core/instructions.md#IGameSessionInstructions
 export interface IGameSessionInstructions {
     Interactions: TileInteractionType[];
     Goals: IWinGoalInstruction[];

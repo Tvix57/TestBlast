@@ -4,15 +4,14 @@ import { MatchKind } from '../../core/MatchParts';
 import { GameModeOptions } from './GameModeOptions';
 import { MatchKindOptions } from './MatchKindOptions';
 
-/** Пункт меню для текста: заголовок и пояснение, каталог решает, откуда они берутся. */
+// См. docs/architecture/game/dialogs.md#ITextOption
 export interface ITextOption {
     Title: string;
     Description: string;
 }
 
-/** Тексты для видов: форматирование чисел и склонений и сборка правил из каталогов режимов. */
+// См. docs/architecture/game/dialogs.md#dialogs
 export class TextUtil {
-    /** Остаток времени как `м:сс`: доли секунды округляются вверх, отрицательное время даёт `0:00`. */
     public static MmSs(remainingSeconds: number): string {
         const total = Math.max(0, Math.ceil(remainingSeconds));
         const minutes = Math.floor(total / 60);
@@ -60,7 +59,6 @@ export class TextUtil {
         return TextUtil.buildHint('Выберите режим игры:', options);
     }
 
-    /** Подсказка о виде матча: с лимитами конфига или без них. */
     public static BuildKindHint(options: ITextOption[]): string {
         return TextUtil.buildHint('Вид матча:', options);
     }
@@ -73,7 +71,6 @@ export class TextUtil {
         return lines.join('\n');
     }
 
-    /** Бесконечный матч: цель и лимиты не действуют, об этом говорит каталог видов. */
     private static pushKindLine(game: GameSession, lines: string[]): void {
         const option = MatchKindOptions.Find(MatchKind.Endless);
         if (game.IsEndless && option) {

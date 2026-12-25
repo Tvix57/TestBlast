@@ -4,20 +4,13 @@ import { IGameInfo } from './GameSession';
 import { Seeds } from './Seeds';
 import { TileType } from './Tile';
 
-/** Готовая раскладка: паспорт матча (уровень/вариант поля/сид) + конфиг с числами уровня. */
+// См. docs/architecture/core/session/context-and-levels.md#ILevelSetup
 export interface ILevelSetup extends IGameInfo {
-    /** Конфиг игры с подставленной сложностью уровня. */
     Config: IGameConfig;
 }
 
-/**
- * Построитель уровней: (базовый сид, уровень, вариант поля) → конфиг + сид генератора.
- *
- * Сид раскладки — базовый сид плюс смещение уровня и варианта поля, поэтому раскладку
- * можно воспроизвести, передав сид в конструктор.
- */
+// См. docs/architecture/core/session/context-and-levels.md#game-level-builder
 export class GameLevelBuilder {
-    /** Длина участка сидов, отведённого одному уровню: варианты поля не пересекаются. */
     private static readonly VARIANTS_PER_LEVEL: number = 1000;
 
     private _config: IGameConfig;
@@ -61,7 +54,6 @@ export class GameLevelBuilder {
     }
 
     private buildConfig(level: number, levels: ILevelsConfig, fieldVariant: number): IGameConfig {
-        // Секции оформления копируются поштучно: иначе уровни делили бы объекты с базовым конфигом.
         const animation = this._config.animation;
         return {
             version: this._config.version,

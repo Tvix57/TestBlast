@@ -2,17 +2,16 @@ import { IDialogAnimationConfig } from '../../core/Config';
 
 type TweenBuilder = () => cc.Tween;
 
+// См. docs/architecture/game/tile-and-ui.md#ui-utils
 export class AnimationUtil {
     public static readonly SELECTED_SCALE: number = 1.08;
     public static readonly SELECTED_DURATION: number = 0.12;
 
-    /** Масштабы панели диалога — амплитуды, как и у кадров тайлов, в конфиг не выносятся. */
     public static readonly DIALOG_PANEL_OPEN_SCALE: number = 0.85;
     public static readonly DIALOG_PANEL_CLOSE_SCALE: number = 0.9;
     public static readonly DIALOG_PANEL_SCALE: number = 1;
     public static readonly DIALOG_VISIBLE_OPACITY: number = 255;
 
-    /** Запасной путь, если вид открыт без конфига: значения совпадают с `game-config.json`. */
     public static readonly DIALOG_DEFAULTS: IDialogAnimationConfig = {
         maskFade: 0.18,
         openDuration: 0.22,
@@ -74,10 +73,9 @@ export class AnimationUtil {
             .start();
     }
 
-    /** Всплывающее число: подъём с растворением, в конце узел удаляется. */
-    public static Float(node: cc.Node, duration: number, rise: number): Promise<void> {
+    public static async Float(node: cc.Node, duration: number, rise: number): Promise<void> {
         if (!node) {
-            return Promise.resolve();
+            return;
         }
         const startX = node.x;
         const startY = node.y;
@@ -90,7 +88,6 @@ export class AnimationUtil {
             }));
     }
 
-    /** Показ окна: затемнение проявляется, панель выезжает из уменьшенного масштаба. */
     public static ShowDialog(
         mask: cc.Node | null,
         panel: cc.Node | null,
@@ -114,7 +111,6 @@ export class AnimationUtil {
         }
     }
 
-    /** Скрытие окна: панель уменьшается и растворяется, затем вызывается `onHidden`. */
     public static HideDialog(
         panel: cc.Node | null,
         animation: IDialogAnimationConfig | null,

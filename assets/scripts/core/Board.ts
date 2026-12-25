@@ -3,23 +3,27 @@ import { IBoardConfig } from './Config';
 import { IRandom } from './Random';
 import { Tile, TileType } from './Tile';
 
+// См. docs/architecture/core/model.md#ITileMove
 export interface ITileMove {
     Tile: Tile;
     From: ICell;
     To: ICell;
 }
 
+// См. docs/architecture/core/model.md#ITileSpawn
 export interface ITileSpawn {
     Tile: Tile;
     Cell: ICell;
     FromRow: number;
 }
 
+// См. docs/architecture/core/model.md#ITilePlacement
 export interface ITilePlacement {
     Tile: Tile;
     Cell: ICell;
 }
 
+// См. docs/architecture/core/model.md#board
 export class Board {
     private _cells: ICell[][] = [];
     private _nextTileId: number = 0;

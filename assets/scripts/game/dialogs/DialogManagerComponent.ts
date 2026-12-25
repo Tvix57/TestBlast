@@ -1,20 +1,25 @@
+import { IDialogAnimationConfig } from '../../core/Config';
 import { DialogType, IDialogManager, IDialogOptions } from './IDialogManager';
 import { DialogView } from './DialogView';
+import { Dispatcher } from '../../core/Dispatcher';
+import { IPauseChangedHandler } from './IPauseChangedHandler';
 import { NodeUtil } from '../ui/NodeUtil';
 
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-manager-component
 export class DialogManagerComponent extends cc.Component implements IDialogManager {
     @property({ type: [cc.Prefab], visible: true })
     public dialogPrefabs!: cc.Prefab[];
 
     private _dialogStack: DialogView[] = [];
-    private _pauseHandler: (paused: boolean) => void = null;
+    private _pauseHandlers: Dispatcher<IPauseChangedHandler> = new Dispatcher<IPauseChangedHandler>();
+    private _animation: IDialogAnimationConfig = null;
 
     protected onDestroy(): void {
         this.CloseAllDialogs();
-        this._pauseHandler = null;
+        this._pauseHandlers.RemoveAll();
     }
 
     public OpenDialog(dialogType: DialogType, options: IDialogOptions = {}): boolean {
@@ -31,7 +36,8 @@ export class DialogManagerComponent extends cc.Component implements IDialogManag
         }
 
         view.SetOpenInfo(dialogType, options);
-        view.SetOnCloseRequest((onClosed) => this.closeDialogView(view, onClosed));
+        view.SetAnimation(this._animation);
+        view.node.on(DialogView.CLOSE_REQUEST, this.onCloseRequest, this);
         try {
             if (options.Configure) {
                 options.Configure(view);
@@ -46,14 +52,7 @@ export class DialogManagerComponent extends cc.Component implements IDialogManag
         this._dialogStack.push(view);
         view.Show();
         this.syncPause(wasPaused);
-        if (options.OnOpen) {
-            options.OnOpen(dialogType);
-        }
         return true;
-    }
-
-    public CloseTopDialog(): boolean {
-        return this.closeDialogView(this._dialogStack[this._dialogStack.length - 1]);
     }
 
     public CloseAllDialogs(): void {
@@ -68,20 +67,25 @@ export class DialogManagerComponent extends cc.Component implements IDialogManag
             this.destroyView(view);
         });
         this.syncPause(wasPaused);
-        views.forEach((view) => this.notifyClose(view));
     }
 
-    public SetPauseHandler(handler: (paused: boolean) => void): void {
-        this._pauseHandler = handler;
-        if (handler && this.isPaused()) {
-            handler(true);
+    public SetAnimation(animation: IDialogAnimationConfig): void {
+        this._animation = animation;
+    }
+
+    public AddHandler(handler: IPauseChangedHandler): void {
+        this._pauseHandlers.AddObserver(handler);
+        if (this.isPaused()) {
+            handler.OnPauseChanged(true);
         }
     }
 
-    public ClearPauseHandler(handler: (paused: boolean) => void): void {
-        if (this._pauseHandler === handler) {
-            this._pauseHandler = null;
-        }
+    public RemoveHandler(handler: IPauseChangedHandler): void {
+        this._pauseHandlers.RemoveObserver(handler);
+    }
+
+    private onCloseRequest(view: DialogView, onClosed?: () => void): void {
+        this.closeDialogView(view, onClosed);
     }
 
     private closeDialogView(view: DialogView, onClosed?: () => void): boolean {
@@ -106,7 +110,6 @@ export class DialogManagerComponent extends cc.Component implements IDialogManag
         this._dialogStack.splice(index, 1);
         this.destroyView(view);
         this.syncPause(wasPaused);
-        this.notifyClose(view);
     }
 
     private isOpen(dialogType: DialogType): boolean {
@@ -119,19 +122,16 @@ export class DialogManagerComponent extends cc.Component implements IDialogManag
 
     private syncPause(wasPaused: boolean): void {
         const paused = this.isPaused();
-        if (paused !== wasPaused && this._pauseHandler) {
-            this._pauseHandler(paused);
-        }
-    }
-
-    private notifyClose(view: DialogView): void {
-        if (view.Options.OnClose) {
-            view.Options.OnClose(view.Type);
+        if (paused !== wasPaused) {
+            this._pauseHandlers.Post((handler) => handler.OnPauseChanged(paused));
         }
     }
 
     private destroyView(view: DialogView): void {
         view.StopAnimations();
+        if (view.node && view.node.isValid) {
+            view.node.off(DialogView.CLOSE_REQUEST, this.onCloseRequest, this);
+        }
         NodeUtil.Destroy(view.node);
     }
 }

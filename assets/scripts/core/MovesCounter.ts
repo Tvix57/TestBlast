@@ -1,9 +1,11 @@
 import { AbstractDispatcher } from './Dispatcher';
 
+// См. docs/architecture/core/counters.md#IMovesHandler
 export interface IMovesHandler {
     OnMovesChanged(left: number, limit: number): void;
 }
 
+// См. docs/architecture/core/counters.md#moves-counter
 export class MovesCounter extends AbstractDispatcher<IMovesHandler> {
     private _limit: number = 0;
     private _left: number = 0;

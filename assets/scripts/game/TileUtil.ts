@@ -1,6 +1,6 @@
 import { Tile, TileType } from '../core/Tile';
 
-/** Кадры всех типов тайлов в атласе game_obj: обычные цвета и супер-тайлы. */
+// См. docs/architecture/game/tile-and-ui.md#TILE_FRAMES
 const TILE_FRAMES = new Map<TileType, string>([
     [TileType.Blue, 'block_blue'],
     [TileType.Red, 'block_red'],
@@ -13,11 +13,13 @@ const TILE_FRAMES = new Map<TileType, string>([
     [TileType.VerticalBlast, 'vertical_blast']
 ]);
 
+// См. docs/architecture/game/tile-and-ui.md#ITileSize
 export interface ITileSize {
     width: number;
     height: number;
 }
 
+// См. docs/architecture/game/tile-and-ui.md#ui-utils
 export class TileUtil {
     public static FrameName(tile: Tile): string {
         if (!tile) {

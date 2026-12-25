@@ -2,26 +2,33 @@ import { GameContext } from '../../core/GameContext';
 import { GameMode } from '../../core/GameMode';
 import { GameResult, GameState } from '../../core/GameResult';
 import { GameSession } from '../../core/GameSession';
+import { MatchKind } from '../../core/MatchParts';
+import { CcLogger } from '../CcLogger';
 import { DialogsController } from '../dialogs/DialogsController';
 import { GameModeOptions } from '../dialogs/GameModeOptions';
+import { IPauseChangedHandler } from '../dialogs/IPauseChangedHandler';
+import { IMatchEndHandler } from '../events/MatchEvents';
 import { GameController } from '../GameController';
 import { IBoardView } from '../IBoardView';
 import { IBoostersView } from '../IBoostersView';
 import { IHudView } from '../IHudView';
+import { ILogger } from '../ILogger';
 import { Root } from '../Root';
-import { IMatchScheduler, MatchTicker } from './MatchTicker';
+import { IMatchScheduler, ITickerHandler, MatchTicker } from './MatchTicker';
 
-export class MainSceneController {
+// См. docs/architecture/game/composition.md#main-scene-controller
+export class MainSceneController implements ITickerHandler, IMatchEndHandler, IPauseChangedHandler {
     private _context: GameContext;
     private _dialogs: DialogsController;
     private _boardView: IBoardView;
     private _hudView: IHudView;
     private _boostersView: IBoostersView;
+    private _logger: ILogger;
     private _gameController: GameController = null;
-    private _pauseHandler: (paused: boolean) => void = null;
     private _ticker: MatchTicker;
     private _nextLevel: number = 1;
     private _nextFieldVariant: number = 0;
+    private _matchKind: MatchKind = MatchKind.Config;
 
     public static Create(
         boardView: IBoardView,
@@ -31,8 +38,8 @@ export class MainSceneController {
     ): MainSceneController {
         return new MainSceneController(
             Root.Instance.Context,
-            new DialogsController(Root.Instance.ResolveDialogManager(), () => Root.Instance.Context.Session),
-            boardView, hudView, scheduler, boostersView
+            new DialogsController(Root.Instance.ResolveDialogManager(), Root.Instance.Context),
+            boardView, hudView, scheduler, boostersView, new CcLogger()
         );
     }
 
@@ -42,23 +49,20 @@ export class MainSceneController {
         boardView: IBoardView,
         hudView: IHudView,
         scheduler: IMatchScheduler,
-        boostersView: IBoostersView
+        boostersView: IBoostersView,
+        logger: ILogger
     ) {
         this._context = context;
         this._dialogs = dialogs;
         this._boardView = boardView;
         this._hudView = hudView;
         this._boostersView = boostersView;
-        this._ticker = new MatchTicker(
-            scheduler,
-            () => this.session ? this.session.Timer : null,
-            (remainingSeconds: number, limitSeconds: number) => this._hudView.SetTime(remainingSeconds, limitSeconds),
-            () => this.expireMatch()
-        );
+        this._logger = logger;
+        this._ticker = new MatchTicker(scheduler, context, this);
     }
 
     public Start(): void {
-        this.bindPause();
+        this._dialogs.AddHandler(this);
         this.showMainMenu();
     }
 
@@ -67,10 +71,10 @@ export class MainSceneController {
         if (!session || session.State !== GameState.Playing) {
             return false;
         }
-        return this._dialogs.OpenPauseDialog(
-            () => this.resumeMatch(),
-            () => this.returnToMainMenu()
-        );
+        return this._dialogs.OpenPauseDialog({
+            OnConfirm: () => this.resumeMatch(),
+            OnMenu: () => this.returnToMainMenu()
+        });
     }
 
     public ResumeTimer(): void {
@@ -83,7 +87,36 @@ export class MainSceneController {
 
     public Dispose(): void {
         this._ticker.Stop();
-        this.clearPause();
+        this.disposeGame();
+        this._dialogs.RemoveHandler(this);
+    }
+
+    public OnTick(): void {
+        this._hudView.RefreshTime();
+    }
+
+    public OnExpired(): void {
+        if (this._gameController) {
+            this._gameController.ExpireTimer();
+        }
+    }
+
+    public OnMatchEnded(result: GameResult): void {
+        this._ticker.Stop();
+        this.showEndDialog(result);
+    }
+
+    public OnPauseChanged(paused: boolean): void {
+        const session = this.session;
+        if (!session) {
+            return;
+        }
+        if (paused) {
+            session.Pause();
+        } else {
+            session.Resume();
+        }
+        this._ticker.Refresh();
     }
 
     public LoadField(fieldVariant: number): void {
@@ -100,20 +133,27 @@ export class MainSceneController {
     }
 
     private showMainMenu(): void {
-        if (this._dialogs.OpenMainMenuDialog((mode) => this.selectMode(mode))) {
+        if (this._dialogs.OpenMainMenuDialog((mode, kind) => this.selectMode(mode, kind), this._matchKind)) {
             return;
         }
-        // Нет префаба меню (например, старая сборка) — не блокируем игру.
-        this.selectMode(GameMode.Blast);
+        const fallbackMode = GameModeOptions.DefaultMode();
+        if (fallbackMode !== null) {
+            this.selectMode(fallbackMode, this._matchKind);
+        }
     }
 
-    private selectMode(mode: GameMode): void {
+    private selectMode(mode: GameMode, kind: MatchKind = MatchKind.Config): void {
         if (!GameModeOptions.IsAvailable(mode)) {
             return;
         }
-        this._context.CreateSession(mode, this._nextLevel, this._nextFieldVariant);
+        this._matchKind = kind;
+        this._context.CreateSession(mode, this._nextLevel, this._nextFieldVariant, kind);
         this.bindGame();
-        if (!this._dialogs.OpenStartDialog(mode, () => this.startMatch(), () => this.returnToMainMenu())) {
+        const actions = {
+            OnConfirm: () => this.startMatch(),
+            OnMenu: () => this.returnToMainMenu()
+        };
+        if (!this._dialogs.OpenStartDialog(mode, actions)) {
             this.startMatch();
         }
     }
@@ -126,7 +166,7 @@ export class MainSceneController {
             this._nextLevel = info.Level;
             this._nextFieldVariant = info.FieldVariant;
         }
-        this._gameController = null;
+        this.disposeGame();
         this._context.ClearSession();
         this.showMainMenu();
     }
@@ -146,18 +186,22 @@ export class MainSceneController {
             return;
         }
 
+        this.disposeGame();
         this._boardView.Init(session.Board, session.Config.animation);
         this._hudView.Bind(session);
-        this._boostersView.Bind(session.Boosters, session.Rules);
+        this._boostersView.Bind(session.Boosters, session.Rules.GetBoosters());
 
-        const gameController = new GameController(session, this._boardView, this._boostersView);
+        const gameController = new GameController(session, this._boardView, this._boostersView, this._logger);
+        gameController.AddHandler(this);
         this._gameController = gameController;
-        this._gameController.OnFinished = (result: GameResult) => {
-            this._ticker.Stop();
-            this.showEndDialog(result);
-        };
-        this._boardView.SetClickHandler((cell) => gameController.OnCellClick(cell));
-        this._boostersView.SetClickHandler((type) => gameController.OnBoosterClick(type));
+    }
+
+    private disposeGame(): void {
+        if (!this._gameController) {
+            return;
+        }
+        this._gameController.Dispose();
+        this._gameController = null;
     }
 
     private startMatch(): void {
@@ -179,37 +223,7 @@ export class MainSceneController {
         if (!session || session.State !== GameState.Playing) {
             return;
         }
-        this._ticker.Start();
-    }
-
-    private expireMatch(): void {
-        if (this._gameController) {
-            this._gameController.ExpireTimer();
-        }
-    }
-
-    private bindPause(): void {
-        this._pauseHandler = (paused) => {
-            const session = this.session;
-            if (!session) {
-                return;
-            }
-            if (paused) {
-                session.Pause();
-            } else {
-                session.Resume();
-            }
-            this._ticker.Refresh();
-        };
-        this._dialogs.SetPauseHandler(this._pauseHandler);
-    }
-
-    private clearPause(): void {
-        if (!this._pauseHandler) {
-            return;
-        }
-        this._dialogs.ClearPauseHandler(this._pauseHandler);
-        this._pauseHandler = null;
+        this._ticker.Start(session.Config.animation.hud.tickSeconds);
     }
 
     private showEndDialog(result: GameResult): void {
@@ -225,7 +239,10 @@ export class MainSceneController {
             MovesLimit: session.Moves.Limit,
             TimeLeft: session.Timer.Remaining,
             TimeLimit: session.Timer.Limit
-        }, () => this.restart(result), () => this.returnToMainMenu());
+        }, {
+            OnConfirm: () => this.restart(result),
+            OnMenu: () => this.returnToMainMenu()
+        });
     }
 
     private restart(result: GameResult): void {

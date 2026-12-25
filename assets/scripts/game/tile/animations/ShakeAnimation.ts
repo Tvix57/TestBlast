@@ -2,13 +2,13 @@ import { AnimationUtil } from '../../ui/AnimationUtil';
 import { TileAnimator } from '../TileAnimator';
 import { ITileAnimation, ITileAnimationParams } from './ITileAnimation';
 
+// См. docs/architecture/game/tile-and-ui.md#IShakeAnimationParams
 export interface IShakeAnimationParams extends ITileAnimationParams {
     duration: number;
-    /** Амплитуда дрожания в пикселях. */
     offset: number;
 }
 
-/** Недоступный ход: тайл дрожит на месте и возвращается в исходную точку. */
+// См. docs/architecture/game/tile-and-ui.md#tile-animations
 export class ShakeAnimation implements ITileAnimation<IShakeAnimationParams> {
     public static readonly NAME: string = 'shake';
 

@@ -9,8 +9,8 @@ import {
 } from './GameInstructionInterfaces';
 import { IInstructionsFactory } from './IInstructionsFactory';
 
+// См. docs/architecture/core/instructions.md#game-instructions
 export class ScoreGoalInstruction implements IWinGoalInstruction {
-    /** Цель по очкам известна на момент сборки инструкций; без неё берётся `context.TargetScore`. */
     constructor(private _targetScore: number = null) {}
 
     public GetProgress(context: IGameSessionContext): number {
@@ -30,7 +30,7 @@ export class ScoreGoalInstruction implements IWinGoalInstruction {
     }
 }
 
-/** Победа: продержаться указанное число ходов (в бесконечном режиме без лимита ходов). */
+// См. docs/architecture/core/instructions.md#game-instructions
 export class MovesGoalInstruction implements IWinGoalInstruction {
     constructor(private _targetMoves: number) {}
 
@@ -51,7 +51,7 @@ export class MovesGoalInstruction implements IWinGoalInstruction {
     }
 }
 
-/** Победа: продержаться указанное число секунд. */
+// См. docs/architecture/core/instructions.md#game-instructions
 export class TimeGoalInstruction implements IWinGoalInstruction {
     constructor(private _targetTime: number) {}
 
@@ -72,25 +72,28 @@ export class TimeGoalInstruction implements IWinGoalInstruction {
     }
 }
 
+// См. docs/architecture/core/instructions.md#game-instructions
 export class AllGoalsCompletedWinCondition implements IWinConditionInstruction {
     public IsSatisfied(context: IGameSessionContext): boolean {
         return context.Goals.length > 0 && context.Goals.every((goal) => goal.IsCompleted(context));
     }
 }
 
+// См. docs/architecture/core/instructions.md#game-instructions
 export class MovesExhaustedLoseCondition implements ILoseConditionInstruction {
-    /** Единый источник истины «ходы кончились» — предикат самого счётчика ходов. */
     public IsSatisfied(context: IGameSessionContext): boolean {
         return !context.Moves.CanSpend();
     }
 }
 
+// См. docs/architecture/core/instructions.md#game-instructions
 export class TimeExpiredLoseCondition implements ILoseConditionInstruction {
     public IsSatisfied(context: IGameSessionContext): boolean {
         return context.Timer.IsExpired;
     }
 }
 
+// См. docs/architecture/core/instructions.md#game-instructions
 export class GameInstructions {
     public static Clone(instructions: IGameSessionInstructions): IGameSessionInstructions {
         return {
@@ -101,10 +104,6 @@ export class GameInstructions {
         };
     }
 
-    /**
-     * Основа blast: словарь взаимодействий режима — клик по группе и бустеры.
-     * Цель и условия добавляются частями матча через `SetScoreGoal` / `AddMovesLoseCondition` / `AddTimeLoseCondition`.
-     */
     public static CreateBlast(): IGameSessionInstructions {
         return {
             Interactions: [TileInteractionType.Click, TileInteractionType.UseBooster],
@@ -114,7 +113,6 @@ export class GameInstructions {
         };
     }
 
-    /** Основа match-3: свайп и бустеры, без правил победы и поражения. */
     public static CreateMatch3(): IGameSessionInstructions {
         return {
             Interactions: [TileInteractionType.Swap, TileInteractionType.UseBooster],
@@ -124,17 +122,14 @@ export class GameInstructions {
         };
     }
 
-    /** Добавить цель по очкам и вытекающее из неё условие победы. */
     public static SetScoreGoal(instructions: IGameSessionInstructions, targetScore: number): IGameSessionInstructions {
         return GameInstructions.replaceGoal(instructions, new ScoreGoalInstruction(targetScore));
     }
 
-    /** Добавить цель «продержаться N ходов» и вытекающее условие победы. */
     public static AddMovesGoal(instructions: IGameSessionInstructions, targetMoves: number): IGameSessionInstructions {
         return GameInstructions.replaceGoal(instructions, new MovesGoalInstruction(targetMoves));
     }
 
-    /** Добавить цель «продержаться N секунд» и вытекающее условие победы. */
     public static AddTimeGoal(instructions: IGameSessionInstructions, targetTime: number): IGameSessionInstructions {
         return GameInstructions.replaceGoal(instructions, new TimeGoalInstruction(targetTime));
     }
@@ -150,7 +145,6 @@ export class GameInstructions {
         return instructions;
     }
 
-    /** Добавить поражение по исчерпанию ходов. */
     public static AddMovesLoseCondition(instructions: IGameSessionInstructions): IGameSessionInstructions {
         if (!instructions.LoseConditions.some((condition) => condition instanceof MovesExhaustedLoseCondition)) {
             instructions.LoseConditions.push(new MovesExhaustedLoseCondition());
@@ -158,7 +152,6 @@ export class GameInstructions {
         return instructions;
     }
 
-    /** Добавить поражение по истечении времени. */
     public static AddTimeLoseCondition(instructions: IGameSessionInstructions): IGameSessionInstructions {
         if (!instructions.LoseConditions.some((condition) => condition instanceof TimeExpiredLoseCondition)) {
             instructions.LoseConditions.push(new TimeExpiredLoseCondition());
@@ -167,7 +160,7 @@ export class GameInstructions {
     }
 }
 
-/** Инструкции blast: клик по группе, бустеры и проверка доступного хода. */
+// См. docs/architecture/core/instructions.md#game-instructions
 export class BlastInstructionsFactory implements IInstructionsFactory {
     public Create(): IGameSessionInstructions {
         return GameInstructions.CreateBlast();
@@ -178,7 +171,7 @@ export class BlastInstructionsFactory implements IInstructionsFactory {
     }
 }
 
-/** Инструкции match-3: свайп и линии. */
+// См. docs/architecture/core/instructions.md#game-instructions
 export class Match3InstructionsFactory implements IInstructionsFactory {
     public Create(): IGameSessionInstructions {
         return GameInstructions.CreateMatch3();
@@ -189,7 +182,7 @@ export class Match3InstructionsFactory implements IInstructionsFactory {
     }
 }
 
-/** Реестр фабрик инструкций: единственное место, где режим превращается в фабрику. */
+// См. docs/architecture/core/instructions.md#game-instructions
 export class GameModeFactories {
     private static readonly FACTORIES: ReadonlyMap<GameMode, () => IInstructionsFactory> = new Map<
         GameMode, () => IInstructionsFactory
@@ -198,7 +191,6 @@ export class GameModeFactories {
         [GameMode.Match3, () => new Match3InstructionsFactory()]
     ]);
 
-    /** Новая фабрика инструкций для режима; неизвестный режим — ошибка, а не тихий откат в Blast. */
     public static Resolve(mode: GameMode): IInstructionsFactory {
         const create = GameModeFactories.FACTORIES.get(mode);
         if (!create) {
@@ -208,5 +200,4 @@ export class GameModeFactories {
     }
 }
 
-/** Публичный контракт инструкций остаётся доступным через фасад `GameInstructions`. */
 export { REJECTED_OUTCOME, TileInteractionType } from '../InstructionTypes';

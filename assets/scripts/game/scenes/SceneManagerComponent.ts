@@ -10,6 +10,7 @@ interface ISceneEntry {
 }
 
 @ccclass
+// См. docs/architecture/game/tile-and-ui.md#scene-manager
 export class SceneManagerComponent extends cc.Component implements ISceneManager {
     @property({ type: [cc.Prefab], visible: true })
     public scenePrefabs!: cc.Prefab[];

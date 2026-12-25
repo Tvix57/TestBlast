@@ -1,34 +1,19 @@
 import { Seeds } from './Seeds';
 
-/**
- * Генератор случайных чисел, который получают доска и спавнер супер-тайлов.
- * Один экземпляр на сессию: сид и последовательность живут в объекте, поэтому
- * два матча (или два теста) не влияют друг на друга.
- */
+// См. docs/architecture/core/determinism.md#IRandom
 export interface IRandom {
-    /** Перезапуск последовательности сидом матча. */
     Reset(seed: number): void;
-    /** Следующее число в [0, 1). */
     Next(): number;
-    /** Следующее целое в [0, maxExclusive). */
     NextInt(maxExclusive: number): number;
 }
 
-/**
- * Детерминированный генератор псевдослучайных чисел: Lehmer / MINSTD.
- *
- * Сид приходит из паспорта матча, поэтому поле и перемешивания воспроизводимы.
- * Произведение не превышает 2^53, поэтому JavaScript считает его точно.
- */
+// См. docs/architecture/core/determinism.md#random
 export class Random implements IRandom {
-    /** Параметры алгоритма MINSTD: модуль и множитель. */
     private static readonly MODULUS: number = 2147483647;
     private static readonly MULTIPLIER: number = 48271;
 
-    /** Текущее состояние, всегда в [1, MODULUS - 1]; до первого `Reset` равно 1. */
     private _state: number = 1;
 
-    /** Перезапуск последовательности: 0/NaN/∞ в проекте означают «сида нет» и заменяются на 1. */
     public Reset(seed: number): void {
         this._state = Seeds.ForRandom(seed);
     }

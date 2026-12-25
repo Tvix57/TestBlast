@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Готовит статический артефакт для GitHub Pages: build/web-mobile -> docs/.
+ * Готовит статический артефакт для GitHub Pages: build/web-mobile -> build/pages/.
  *
- * - пересоздаёт docs/ с нуля;
+ * - пересоздаёт build/pages/ с нуля;
  * - отбрасывает служебные файлы (.runtime-bridge, .DS_Store);
  * - добавляет .nojekyll (чтобы Pages не прогонял файлы через Jekyll);
  * - проверяет, что в index.html не осталось неразвёрнутых плейсхолдеров Cocos.
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = path.join(root, 'build', 'web-mobile');
-const outDir = path.join(root, 'docs');
+const outDir = path.join(root, 'build', 'pages');
 const IGNORED = new Set(['.runtime-bridge', '.DS_Store', 'Thumbs.db', '__MACOSX']);
 
 function dirSize(dir) {

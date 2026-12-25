@@ -6,6 +6,7 @@ import { HudView } from './views/HudView';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/composition.md#main-scene-component
 export class MainSceneComponent extends cc.Component {
     @property({ type: BoardView, visible: true })
     public boardView!: BoardView;
@@ -23,7 +24,6 @@ export class MainSceneComponent extends cc.Component {
 
     protected onLoad(): void {
         this._sceneController = MainSceneController.Create(this.boardView, this.hudView, {
-            // Такт 0 (см. `animation.hud.tickSeconds`) — каждый кадр: плавная шкала таймера без рывков.
             Schedule: (callback: () => void, intervalSeconds: number) => this.schedule(callback, intervalSeconds),
             Unschedule: (callback: () => void) => this.unschedule(callback)
         }, this.boostersView);

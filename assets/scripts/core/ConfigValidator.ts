@@ -7,6 +7,7 @@ import { EffectFactory } from './effects/BoardEffect';
 import { SpawnShapes } from './SpawnShape';
 import { COLOR_TILE_TYPES, SUPER_TILE_TYPES, TileType } from './Tile';
 
+// См. docs/architecture/core/config.md#config-validator
 export class ConfigValidator {
     public static ValidateGame(config: IGameConfig): void {
         ConfigValidator.require(config, 'game config');
@@ -49,7 +50,6 @@ export class ConfigValidator {
         ConfigValidator.validateLevels(config);
     }
 
-    /** Секции оформления проверяются отдельно: у каждой свой потребитель и свои поля. */
     private static validateAnimation(config: IGameConfig): void {
         const animation = config.animation;
         ConfigValidator.requireSection(animation, 'animation');
@@ -324,7 +324,6 @@ export class ConfigValidator {
         });
     }
 
-    /** Форма правила супер-тайла необязательна, но опечатка в ней должна ловиться при загрузке. */
     private static requireSpawnShape(rule: ISuperTileRule): void {
         const known = SpawnShapes.All();
         if (rule && rule.shape !== undefined && rule.shape !== null && known.indexOf(rule.shape) < 0) {

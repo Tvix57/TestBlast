@@ -11,32 +11,35 @@ import { IInstructionsFactory } from './gameinstructions/IInstructionsFactory';
 import { GameResult, GameState } from './GameResult';
 import { IGameSessionBuilder } from './GameSessionBuilder';
 import { IInteraction, TileInteractionType } from './InstructionTypes';
+import { IMatchParts } from './MatchParts';
 import { MatchTimer } from './MatchTimer';
 import { MovesCounter } from './MovesCounter';
 import { ScoreCounter } from './ScoreCounter';
-import { ITurnHooks } from './turn/TurnHooks';
+import { SessionStateMachine } from './state/SessionStateMachine';
+import { ITurnHooks } from './turn/ITurnHooks';
 import { ITurnOutcome, ITurnResult, ITurnStep } from './turn/TurnResult';
-import { ITurnResolver } from './turn/TurnResolver';
+import { ITurnResolver, ITurnResolverFactory } from './turn/TurnResolver';
 
+// См. docs/architecture/core/session/lifecycle.md#IGameInfo
 export interface IGameInfo {
     Level: number;
     FieldVariant: number;
     Seed: number;
 }
 
-/** Параметры следующего матча: сид по ним заново считает `GameLevelBuilder`. */
+// См. docs/architecture/core/session/lifecycle.md#ILevelInfo
 export interface ILevelInfo {
     Level: number;
     FieldVariant: number;
 }
 
-/** Лимиты матча, которые сессия применяет при `Start`. */
+// См. docs/architecture/core/session/lifecycle.md#IMatchLimits
 export interface IMatchLimits {
     MovesLimit: number;
     TimeLimitSeconds: number;
 }
 
-/** Готовые части сессии: их собирает `GameSessionBuilder` до третьей фазы. */
+// См. docs/architecture/core/session/lifecycle.md#IGameSessionParts
 export interface IGameSessionParts {
     Board: Board;
     Score: ScoreCounter;
@@ -49,10 +52,13 @@ export interface IGameSessionParts {
     Info: IGameInfo;
     TargetScore: number;
     Match: IMatchLimits;
-    /** Конфиг уровня: данные для видов и UI, логика сессии его не читает. */
     Config: IGameConfig;
+    Factory: IGameSessionBuilder | null;
+    MatchParts: IMatchParts;
+    ResolverFactory: ITurnResolverFactory;
 }
 
+// См. docs/architecture/core/session/lifecycle.md#game-session
 export class GameSession implements IGameSessionContext, ITurnHooks {
     private _config: IGameConfig;
     private _rules: BoosterRules;
@@ -61,10 +67,9 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     private _moves: MovesCounter;
     private _timer: MatchTimer;
     private _boosters: BoosterInventory;
-    private _resolver: ITurnResolver = null;
-    private _state: GameState = GameState.Waiting;
+    private _resolver: ITurnResolver;
+    private _machine: SessionStateMachine = new SessionStateMachine();
     private _result: GameResult = GameResult.None;
-    private _paused: boolean = false;
     private _level: number;
     private _fieldVariant: number;
     private _seed: number;
@@ -72,7 +77,8 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     private _match: IMatchLimits;
     private _instructions: IGameSessionInstructions;
     private _instructionsFactory: IInstructionsFactory;
-    private _builder: IGameSessionBuilder = null;
+    private _builder: IGameSessionBuilder;
+    private _matchParts: IMatchParts;
 
     constructor(parts: IGameSessionParts) {
         this._config = parts.Config;
@@ -89,11 +95,9 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         this._match = parts.Match;
         this._instructions = GameInstructions.Clone(parts.Instructions);
         this._instructionsFactory = parts.InstructionsFactory;
-    }
-
-    /** Фаза 3 сборки: стратегию хода создаёт фабрика режима, когда все части сессии на месте. */
-    public AttachResolver(resolver: ITurnResolver): void {
-        this._resolver = resolver;
+        this._builder = parts.Factory;
+        this._matchParts = parts.MatchParts;
+        this._resolver = parts.ResolverFactory.CreateResolver(this);
     }
 
     public get Board(): Board {
@@ -101,19 +105,23 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     }
 
     public get Resolver(): ITurnResolver {
-        return this.requireResolver();
+        return this._resolver;
     }
 
     public get Goals(): IWinGoalInstruction[] {
         return this._instructions.Goals;
     }
 
+    public get IsEndless(): boolean {
+        return this._instructions.Goals.length === 0 && this._instructions.LoseConditions.length === 0;
+    }
+
     public GetInstructionsFactory(): IInstructionsFactory {
         return this._instructionsFactory;
     }
 
-    public SetBuilder(builder: IGameSessionBuilder): void {
-        this._builder = builder;
+    public get MatchParts(): IMatchParts {
+        return this._matchParts;
     }
 
     public get Score(): ScoreCounter {
@@ -144,6 +152,10 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         return this._targetScore;
     }
 
+    public get MatchLimits(): IMatchLimits {
+        return this._match;
+    }
+
     public get Level(): number {
         return this._level;
     }
@@ -157,11 +169,11 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     }
 
     public get State(): GameState {
-        return this._state;
+        return this._machine.State;
     }
 
     public get IsFinished(): boolean {
-        return this._state === GameState.Finished;
+        return this._machine.IsFinished;
     }
 
     public get Result(): GameResult {
@@ -169,9 +181,8 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     }
 
     public Start(): void {
-        this._state = GameState.Playing;
+        this._machine.TryStart();
         this._result = GameResult.None;
-        this._paused = false;
         this._score.Reset();
         this._moves.Configure(this._match.MovesLimit);
         this._timer.Configure(this._match.TimeLimitSeconds);
@@ -179,26 +190,20 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         this._boosters.Configure(this._rules.GetBoosters());
         this._board.Clear();
         this._board.Fill();
-        this.requireResolver().EnsureStart();
+        this._resolver.EnsureStart();
     }
 
-    /**
-     * Политика перехода к следующему матчу: победа открывает следующий уровень,
-     * любой другой исход — следующий вариант поля на том же уровне.
-     */
     public ProgressAfter(result: GameResult): ILevelInfo {
         return result === GameResult.Win
             ? { Level: this.Level + 1, FieldVariant: 0 }
             : { Level: this.Level, FieldVariant: this.FieldVariant + 1 };
     }
 
-    /** Следующий уровень: те же инструкции, новый конфиг уровня. */
     public NextLevel(): GameSession {
         const info = this.ProgressAfter(GameResult.Win);
         return this.requireBuilder().CreateLike(this, info.Level, info.FieldVariant);
     }
 
-    /** Текущий уровень заново, но с другим вариантом поля. */
     public RestartLevel(): GameSession {
         const info = this.ProgressAfter(GameResult.Lose);
         return this.requireBuilder().CreateLike(this, info.Level, info.FieldVariant);
@@ -209,40 +214,32 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     }
 
     public Pause(): void {
-        if (this._state !== GameState.Playing || this._paused) {
+        if (!this._machine.TryPause()) {
             return;
         }
-        this._paused = true;
         this._timer.Pause();
     }
 
     public Resume(): void {
-        if (!this._paused) {
+        if (!this._machine.TryResume()) {
             return;
         }
-        this._paused = false;
-        if (this._state === GameState.Playing) {
-            this._timer.Resume();
-        }
+        this._timer.Resume();
     }
 
     public ExpireTimer(): void {
-        if (!this.canPlay() || !this._timer.IsExpired) {
+        if (!this._machine.CanAcceptInput || !this._timer.IsExpired) {
             return;
         }
         this._timer.Expire();
         this.CheckEndGame();
     }
 
-    /**
-     * Единственный вход взаимодействий: проверяет жизненный цикл и словарь режима,
-     * затем отдаёт намерение стратегии хода.
-     */
     public Interact(intent: IInteraction): ITurnResult {
-        if (!this.canPlay() || !this.accepts(intent)) {
+        if (!this._machine.CanAcceptInput || !this.accepts(intent)) {
             return this.createRejected();
         }
-        return this.applyOutcome(this.requireResolver().Execute(intent));
+        return this.applyOutcome(this._resolver.Execute(intent));
     }
 
     public ClickCell(row: number, col: number): ITurnResult {
@@ -262,25 +259,27 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         return this.Interact({ Type: TileInteractionType.UseBooster, Cells: cells || [], Booster: type });
     }
 
-    private canPlay(): boolean {
-        return this._state === GameState.Playing && !this._paused;
+    public TrySelectBooster(type: BoosterType): boolean {
+        return !!this._rules.GetBooster(type) && this._boosters.CanSpend(type);
     }
 
-    /** Режим принимает действие, только если его тип объявлен в словаре инструкций. */
+    public Accepts(type: TileInteractionType): boolean {
+        return this._instructions.Interactions.indexOf(type) !== -1;
+    }
+
     private accepts(intent: IInteraction): boolean {
-        return !!intent && this._instructions.Interactions.indexOf(intent.Type) !== -1;
+        return !!intent && this.Accepts(intent.Type);
     }
 
     private applyOutcome(outcome: ITurnOutcome): ITurnResult {
         return outcome.Accepted ? this.createAccepted(outcome.Steps) : this.createRejected();
     }
 
-    /** Проверка итога хода: победа/поражение и перемешивание, если ходов нет. */
     public ResolveTurnEnd(steps: ITurnStep[]): void {
         if (this.CheckEndGame() !== GameResult.None) {
             return;
         }
-        const resolver = this.requireResolver();
+        const resolver = this._resolver;
         if (resolver.HasAvailableMove()) {
             return;
         }
@@ -289,9 +288,8 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         }
     }
 
-    /** Проверка победы/поражения: `GameResult.None` — матч продолжается. */
     public CheckEndGame(): GameResult {
-        if (this._state === GameState.Finished) {
+        if (this._machine.IsFinished) {
             return this._result;
         }
         if (this._instructions.WinConditions.some((condition) => condition.IsSatisfied(this))) {
@@ -303,13 +301,6 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
         return GameResult.None;
     }
 
-    private requireResolver(): ITurnResolver {
-        if (!this._resolver) {
-            throw new Error('GameSession: не задан резолвер хода (Build не завершён)');
-        }
-        return this._resolver;
-    }
-
     private requireBuilder(): IGameSessionBuilder {
         if (!this._builder) {
             throw new Error('GameSession: не задана фабрика для перехода на новый уровень');
@@ -318,12 +309,10 @@ export class GameSession implements IGameSessionContext, ITurnHooks {
     }
 
     private finish(result: GameResult): GameResult {
-        if (this._state === GameState.Finished) {
+        if (!this._machine.TryFinish()) {
             return this._result;
         }
-        this._state = GameState.Finished;
         this._result = result;
-        this._paused = false;
         this._timer.Pause();
         return result;
     }

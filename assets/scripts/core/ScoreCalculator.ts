@@ -1,5 +1,6 @@
 import { IScoreConfig } from './Config';
 
+// См. docs/architecture/core/counters.md#IScoreParams
 export interface IScoreParams {
     removed: number;
     groupSize: number;
@@ -7,6 +8,7 @@ export interface IScoreParams {
     perTile?: number;
 }
 
+// См. docs/architecture/core/counters.md#score-calculator
 export class ScoreCalculator {
     public static Calculate(config: IScoreConfig, params: IScoreParams): number {
         const perTile = params.perTile === undefined ? config.perTile : params.perTile;

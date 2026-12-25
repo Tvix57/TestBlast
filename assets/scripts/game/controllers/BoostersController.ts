@@ -2,6 +2,7 @@ import { BoosterInventory, IBoosterHandler } from '../../core/BoosterInventory';
 import { BoosterType } from '../../core/BoosterRules';
 import { IBoostersView } from '../IBoostersView';
 
+// См. docs/architecture/game/hud.md#boosters-controller
 export class BoostersController implements IBoosterHandler {
     private _inventory: BoosterInventory;
     private _view: IBoostersView;

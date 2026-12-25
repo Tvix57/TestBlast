@@ -4,6 +4,7 @@ import { TextUtil } from './TextUtil';
 
 const { ccclass, property } = cc._decorator;
 
+// См. docs/architecture/game/dialogs.md#IEndDialogData
 export interface IEndDialogData {
     Result: GameResult;
     Score: number;
@@ -15,6 +16,7 @@ export interface IEndDialogData {
 }
 
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-views
 export class EndDialogView extends DialogView {
     @property(cc.Label)
     public titleLabel: cc.Label = null;
@@ -43,7 +45,6 @@ export class EndDialogView extends DialogView {
         this.BindMenuButton(this.menuButton);
     }
 
-    /** Тексты кнопок готовит контроллер: вид только раскладывает их по меткам. */
     public SetButtons(restartTitle: string, menuTitle: string): void {
         if (this.restartLabel) {
             this.restartLabel.string = restartTitle;

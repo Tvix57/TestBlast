@@ -23,7 +23,7 @@ describe('GameSessionFactory: сессия формируется под выб�
         expect(session.Level).toBe(2);
         expect(session.FieldVariant).toBe(1);
         expect(session.Seed).toBe(createBuilder(BASE_SEED).Resolve(2, 1).Seed);
-        expect(session.Rules.Config).toEqual(loadBoosterConfig());
+        expect(session.Rules.ConfigFile).toEqual(loadBoosterConfig());
         expect(session.GetInstructionsFactory()).toBeInstanceOf(Match3InstructionsFactory);
     });
 

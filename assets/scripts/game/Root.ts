@@ -5,6 +5,7 @@ import { GameContext } from '../core/GameContext';
 import { IDialogManager } from './dialogs/IDialogManager';
 import { ISceneManager } from './scenes/ISceneManager';
 
+// См. docs/architecture/game/composition.md#root
 export class Root {
     private static _instance: Root = null;
 
@@ -55,7 +56,6 @@ export class Root {
         ConfigValidator.ValidateBoosters(boosterConfig);
         ConfigValidator.ValidateFields(fieldConfigs, config.board.minGroupSize);
         const fields = fieldConfigs.map((fieldConfig) => FieldLayout.FromConfig(fieldConfig, config.board));
-        // Менеджер диалогов может быть не заполнен в префабе: тогда окна просто не откроются.
         if (dialogs) {
             dialogs.SetAnimation(config.animation.dialogs);
         }

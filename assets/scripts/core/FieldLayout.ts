@@ -1,12 +1,14 @@
 import { CeilType } from './Cell';
 import { IFieldConfig, IFieldDimensions } from './Config';
 
+// См. docs/architecture/core/model.md#IFieldLayout
 export interface IFieldLayout {
     Rows: number;
     Columns: number;
     Types: CeilType[][] | null;
 }
 
+// См. docs/architecture/core/model.md#field-layout
 export class FieldLayout {
     public static FromConfig(
         field: IFieldConfig | null,

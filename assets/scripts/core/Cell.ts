@@ -1,10 +1,12 @@
 import { Tile } from './Tile';
 
+// См. docs/architecture/core/model.md#CeilType
 export enum CeilType {
     Normal = 0,
     Blocked
 }
 
+// См. docs/architecture/core/model.md#ICell
 export interface ICell {
     Row: number;
     Col: number;
@@ -12,6 +14,7 @@ export interface ICell {
     Tile: Tile | null;
 }
 
+// См. docs/architecture/core/model.md#cell
 export class Cell {
     public static Create(row: number, col: number, type: CeilType = CeilType.Normal, tile: Tile | null = null): ICell {
         return { Row: row, Col: col, Type: type, Tile: tile };
@@ -21,11 +24,6 @@ export class Cell {
         return first.Row === second.Row && first.Col === second.Col;
     }
 
-    /**
-     * Ортогональные соседи: ровно одна клетка по строке или по столбцу.
-     * Менять тайлы местами можно только с таким соседом, поэтому правило живёт здесь,
-     * а не повторяется в обмене и в разборе кликов.
-     */
     public static IsNeighbor(first: ICell, second: ICell): boolean {
         if (!first || !second) {
             return false;

@@ -11,6 +11,7 @@ import { BoosterButtonView } from './BoosterButtonView';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/hud.md#boosters-view
 export class BoostersView extends cc.Component implements IBoostersView {
     @property(cc.Prefab)
     public buttonPrefab: cc.Prefab | null = null;
@@ -20,7 +21,6 @@ export class BoostersView extends cc.Component implements IBoostersView {
 
     private _buttons: Map<BoosterType, BoosterButtonView> = new Map();
     private _controller: BoostersController | null = null;
-    /** Канал кликов: подписки сцены переживают `Bind`, который пересоздаёт кнопки и контроллер. */
     private _clicks: Dispatcher<IBoosterClickHandler> = new Dispatcher<IBoosterClickHandler>();
 
     public AddHandler(handler: IBoosterClickHandler): void {

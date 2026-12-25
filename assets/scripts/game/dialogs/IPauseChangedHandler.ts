@@ -1,4 +1,4 @@
-/** Подписчик на паузу матча: диалоги сообщают о входе в паузу и выходе из неё. */
+// См. docs/architecture/game/dialogs.md#IPauseChangedHandler
 export interface IPauseChangedHandler {
     OnPauseChanged(paused: boolean): void;
 }
