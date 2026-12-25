@@ -1,23 +1,45 @@
 import { ICell } from '../core/Cell';
 import { Tile } from '../core/Tile';
-import { AnimationUtil } from './ui/AnimationUtil';
-import { ITileSize, TileUtil } from './TileUtil';
+import { AppearAnimation } from './tile/animations/AppearAnimation';
+import { BlastAnimation } from './tile/animations/BlastAnimation';
+import { MoveAnimation } from './tile/animations/MoveAnimation';
+import { SelectAnimation } from './tile/animations/SelectAnimation';
+import { ShakeAnimation } from './tile/animations/ShakeAnimation';
+import { ShuffleAnimation } from './tile/animations/ShuffleAnimation';
+import { SpawnFallAnimation } from './tile/animations/SpawnFallAnimation';
+import { SuperSpawnAnimation } from './tile/animations/SuperSpawnAnimation';
+import { TileAnimator } from './tile/TileAnimator';
+import { TileBody } from './tile/TileBody';
+import { ISwipeVector, TileSwipe } from './tile/TileSwipe';
 
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/board.md#tile-view
 export class TileView extends cc.Component {
+    public static readonly CLICK: string = 'tile-click';
+
+    public static readonly SWIPE: string = 'tile-swipe';
+
     @property(cc.Sprite)
     public body: cc.Sprite | null = null;
 
     @property(cc.SpriteAtlas)
     public atlas: cc.SpriteAtlas | null = null;
 
-    public ClickHandler: (cell: ICell) => void = null;
-
     private _cell: ICell = null;
     private _tile: Tile = null;
-    private _artSize: ITileSize = null;
+    private readonly _body: TileBody = new TileBody();
+    private readonly _animator: TileAnimator = new TileAnimator();
+    private readonly _appear: AppearAnimation = new AppearAnimation();
+    private readonly _blast: BlastAnimation = new BlastAnimation();
+    private readonly _move: MoveAnimation = new MoveAnimation();
+    private readonly _select: SelectAnimation = new SelectAnimation();
+    private readonly _shake: ShakeAnimation = new ShakeAnimation();
+    private readonly _shuffle: ShuffleAnimation = new ShuffleAnimation();
+    private readonly _spawnFall: SpawnFallAnimation = new SpawnFallAnimation();
+    private readonly _superSpawn: SuperSpawnAnimation = new SuperSpawnAnimation();
+    private readonly _swipe: TileSwipe = new TileSwipe();
 
     public get Cell(): ICell {
         return this._cell;
@@ -28,38 +50,36 @@ export class TileView extends cc.Component {
     }
 
     protected onLoad(): void {
+        this._body.Bind(this.node, this.body, this.atlas);
+        this._animator.Bind(this.node);
+        this.node.on(cc.Node.EventType.TOUCH_START, this.onTouchStart, this);
         this.node.on(cc.Node.EventType.TOUCH_END, this.onTouchEnd, this);
     }
 
     protected onDestroy(): void {
+        this.node.off(cc.Node.EventType.TOUCH_START, this.onTouchStart, this);
         this.node.off(cc.Node.EventType.TOUCH_END, this.onTouchEnd, this);
         this.CancelAnimations();
     }
 
     public CancelAnimations(): void {
-        AnimationUtil.Cancel(this.node);
+        this._animator.Cancel();
     }
 
     public ResetVisual(): void {
-        this.CancelAnimations();
-        this.node.opacity = 255;
-        this.node.scale = 1;
-        this.node.active = true;
+        this._animator.Reset();
+        this._swipe.Reset();
     }
 
     public SetTile(tile: Tile, cell: ICell): void {
         this._tile = tile;
         this._cell = cell;
         this.ResetVisual();
-        this.applyFrame(TileUtil.FrameName(tile));
+        this._body.ApplyFrame(tile);
     }
 
     public SetCellSize(cellSize: number): void {
-        if (!(cellSize > 0)) {
-            return;
-        }
-        const size = TileUtil.Fit(this.captureArtSize(), cellSize);
-        this.node.setContentSize(size.width, size.height);
+        this._body.Resize(cellSize);
     }
 
     public SetCell(cell: ICell): void {
@@ -67,7 +87,7 @@ export class TileView extends cc.Component {
     }
 
     public PlaceAt(x: number, y: number): void {
-        this.node.setPosition(x, y, 0);
+        this._animator.PlaceAt(x, y);
     }
 
     public ClearBinding(): void {
@@ -75,116 +95,63 @@ export class TileView extends cc.Component {
         this._cell = null;
     }
 
-    private applyFrame(frameName: string): void {
-        if (!this.body || !frameName) {
-            return;
-        }
-        const atlas = this.resolveAtlas();
-        const frame = atlas ? atlas.getSpriteFrame(frameName) : null;
-        if (frame) {
-            this.body.spriteFrame = frame;
-        } else {
-            cc.warn('TileView: кадр "' + frameName + '" не найден в атласе');
-        }
+    public MoveTo(x: number, y: number, duration: number, easing: string = MoveAnimation.DEFAULT_EASING): Promise<void> {
+        return this._animator.Run(this._move, { x: x, y: y, duration: duration, easing: easing });
     }
 
-    private static _atlasWarned: boolean = false;
-
-    private resolveAtlas(): cc.SpriteAtlas {
-        if (this.atlas) {
-            return this.atlas;
-        }
-        if (!TileView._atlasWarned && this.body) {
-            TileView._atlasWarned = true;
-            cc.warn('TileView: atlas не задан в префабе, используется атлас спрайта');
-        }
-        return this.body ? (this.body as any)._atlas || null : null;
-    }
-
-    private captureArtSize(): ITileSize {
-        if (!this._artSize) {
-            const size = this.node.getContentSize();
-            this._artSize = {
-                width: size.width > 0 ? size.width : 1,
-                height: size.height > 0 ? size.height : 1
-            };
-        }
-        return this._artSize;
-    }
-
-    public MoveTo(x: number, y: number, duration: number, easing: string = 'quadOut'): Promise<void> {
-        if (duration <= 0) {
-            this.CancelAnimations();
-            this.PlaceAt(x, y);
-            return Promise.resolve();
-        }
-        return this.playTween(() => cc.tween(this.node)
-            .to(duration, { position: cc.v3(x, y, 0) }, { easing: easing }));
-    }
-
-    public PlayBlast(duration: number, delay: number, scaleUp: number): Promise<void> {
-        return this.playTween(() => {
-            const startScale = this.node.scale;
-            return cc.tween(this.node)
-                .delay(delay)
-                .to(duration * 0.35, { scale: startScale * scaleUp, opacity: 220 }, { easing: 'quadOut' })
-                .to(duration * 0.65, { scale: 0.05, opacity: 0 }, { easing: 'quadIn' });
+    public PlayBlast(duration: number, delay: number, scaleUp: number, growEasing?: string, shrinkEasing?: string): Promise<void> {
+        return this._animator.Run(this._blast, {
+            duration: duration, delay: delay, scaleUp: scaleUp, growEasing: growEasing, shrinkEasing: shrinkEasing
         });
     }
 
-    public PlaySpawnFall(x: number, y: number, duration: number, delay: number): Promise<void> {
-        return this.playTween(() => {
-            this.node.scale = 0.85;
-            return cc.tween(this.node)
-                .delay(delay)
-                .to(duration, { position: cc.v3(x, y, 0), scale: 1 }, { easing: 'quadIn' });
+    public PlaySpawnFall(x: number, y: number, duration: number, delay: number, easing?: string): Promise<void> {
+        return this._animator.Run(this._spawnFall, {
+            x: x, y: y, duration: duration, delay: delay, easing: easing
         });
     }
 
-    public PlayAppear(duration: number, delay: number): Promise<void> {
-        return this.playTween(() => {
-            this.node.scale = 0;
-            return cc.tween(this.node)
-                .delay(delay)
-                .to(duration, { scale: 1 }, { easing: 'backOut' });
-        });
+    public PlayAppear(duration: number, delay: number, easing?: string): Promise<void> {
+        return this._animator.Run(this._appear, { duration: duration, delay: delay, easing: easing });
     }
 
     public PlayInvalid(duration: number, offset: number): Promise<void> {
-        return AnimationUtil.PlayShake(this.node, offset, duration);
+        return this._animator.Run(this._shake, { duration: duration, offset: offset });
     }
 
-    public PlayShuffleMove(x: number, y: number, duration: number): Promise<void> {
-        return this.playTween(() => {
-            this.node.scale = 0.9;
-            return cc.tween(this.node)
-                .to(duration, { position: cc.v3(x, y, 0), scale: 1 }, { easing: 'quadInOut' });
-        });
+    public PlayShuffleMove(x: number, y: number, duration: number, easing?: string): Promise<void> {
+        return this._animator.Run(this._shuffle, { x: x, y: y, duration: duration, easing: easing });
     }
 
-    public PlaySuperSpawn(duration: number): Promise<void> {
-        return this.playTween(() => {
-            this.node.scale = 0;
-            return cc.tween(this.node)
-                .to(duration * 0.6, { scale: 1.2 }, { easing: 'quadOut' })
-                .to(duration * 0.4, { scale: 1 }, { easing: 'quadIn' });
+    public PlaySuperSpawn(duration: number, growEasing?: string, shrinkEasing?: string): Promise<void> {
+        return this._animator.Run(this._superSpawn, {
+            duration: duration, growEasing: growEasing, shrinkEasing: shrinkEasing
         });
     }
 
     public PlaySelected(selected: boolean): void {
-        if (!this.node || !this.node.isValid) {
+        this._animator.Run(this._select, { selected: selected });
+    }
+
+    private onTouchStart(event: cc.Event.EventTouch): void {
+        const point = event ? event.getLocation() : null;
+        if (point) {
+            this._swipe.Begin(point.x, point.y);
+        }
+    }
+
+    private onTouchEnd(event: cc.Event.EventTouch): void {
+        if (!this._cell) {
+            this._swipe.Reset();
             return;
         }
-        AnimationUtil.Select(this.node, selected);
-    }
-
-    private playTween(build: () => cc.Tween): Promise<void> {
-        return AnimationUtil.Play(this.node, build);
-    }
-
-    private onTouchEnd(): void {
-        if (this.ClickHandler && this._cell) {
-            this.ClickHandler(this._cell);
+        const point = event ? event.getLocation() : null;
+        const direction: ISwipeVector | null = point ? this._swipe.Finish(point.x, point.y) : null;
+        if (direction) {
+            this.node.emit(TileView.SWIPE, this._cell, direction);
+            return;
         }
+        this._swipe.Reset();
+        this.node.emit(TileView.CLICK, this._cell);
     }
 }

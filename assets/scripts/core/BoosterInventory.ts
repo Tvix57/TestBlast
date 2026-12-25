@@ -2,10 +2,12 @@ import { BoosterType } from './BoosterRules';
 import { IBoosterConfig } from './Config';
 import { AbstractDispatcher } from './Dispatcher';
 
+// См. docs/architecture/core/boosters.md#IBoosterHandler
 export interface IBoosterHandler {
     OnBoosterCountChanged(type: BoosterType, count: number): void;
 }
 
+// См. docs/architecture/core/boosters.md#booster-inventory
 export class BoosterInventory extends AbstractDispatcher<IBoosterHandler> {
     private _counts: Map<BoosterType, number> = new Map();
 

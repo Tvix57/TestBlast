@@ -6,6 +6,7 @@ import { SceneManagerComponent } from './scenes/SceneManagerComponent';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/composition.md#root
 export class RootComponent extends cc.Component {
     @property({ type: cc.JsonAsset, visible: true })
     public gameConfigAsset!: cc.JsonAsset;

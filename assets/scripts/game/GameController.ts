@@ -1,31 +1,49 @@
 import { BoosterTargeting, BoosterType } from '../core/BoosterRules';
 import { Cell, ICell } from '../core/Cell';
+import { AbstractDispatcher } from '../core/Dispatcher';
 import { GameSession } from '../core/GameSession';
-import { GameResult, GameState } from '../core/GameResult';
-import { ITurnResult } from '../core/TurnResult';
+import { GameState } from '../core/GameResult';
+import { ITurnResult } from '../core/turn/TurnResult';
+import { TileInteractionType } from '../core/InstructionTypes';
+import { MatchFlow } from './controllers/MatchFlow';
+import { IBoosterClickHandler, IMatchEndHandler, ISwipeHandler, ITileClickHandler } from './events/MatchEvents';
 import { IBoardView } from './IBoardView';
 import { IBoostersView } from './IBoostersView';
+import { ILogger } from './ILogger';
 
-export class GameController {
-    public OnFinished: (result: GameResult) => void = null;
+// См. docs/architecture/game/composition.md#game-controller
+export class GameController extends AbstractDispatcher<IMatchEndHandler>
+    implements ITileClickHandler, ISwipeHandler, IBoosterClickHandler {
 
     private _game: GameSession;
     private _boardView: IBoardView;
     private _boostersView: IBoostersView;
-    private _busy: boolean = false;
-    private _finishNotified: boolean = false;
+    private _logger: ILogger;
+    private _flow: MatchFlow = new MatchFlow();
     private _selectedBooster: BoosterType | null = null;
     private _firstCell: ICell = null;
+    private _pickedCell: ICell = null;
 
-    constructor(game: GameSession, boardView: IBoardView, boostersView: IBoostersView) {
+    constructor(game: GameSession, boardView: IBoardView, boostersView: IBoostersView, logger: ILogger) {
+        super();
         this._game = game;
         this._boardView = boardView;
         this._boostersView = boostersView;
+        this._logger = logger;
+        this._boardView.AddHandler(this);
+        this._boardView.AddSwipeHandler(this);
+        this._boostersView.AddHandler(this);
+    }
+
+    public Dispose(): void {
+        this._boardView.RemoveHandler(this);
+        this._boardView.RemoveSwipeHandler(this);
+        this._boostersView.RemoveHandler(this);
+        this.RemoveAll();
     }
 
     public Start(): void {
-        this._busy = false;
-        this._finishNotified = false;
+        this._flow.Reset();
         this.clearSelection();
         this._game.Start();
         this._boardView.Build();
@@ -36,42 +54,79 @@ export class GameController {
             return;
         }
         this._game.ExpireTimer();
-        if (this._game.IsFinished) {
-            this.notifyFinished();
-        }
+        this.notifyFinished();
     }
 
-    public OnCellClick(cell: ICell): void {
-        if (this._busy || this._game.State !== GameState.Playing) {
+    public OnTileClick(cell: ICell): void {
+        if (!this.canInput()) {
             return;
         }
         if (this._selectedBooster !== null) {
             this.handleBoosterTarget(cell);
             return;
         }
-        this.playTurn(this._game.ClickCell(cell.Row, cell.Col), cell);
+        if (this._game.Accepts(TileInteractionType.Click)) {
+            this.playTurn(this._game.ClickCell(cell.Row, cell.Col), cell);
+            return;
+        }
+        if (this._game.Accepts(TileInteractionType.Swap)) {
+            this.clickSwap(cell);
+            return;
+        }
+        this._logger.Error('GameController: режим не принимает ни клик, ни обмен');
+    }
+
+    private clickSwap(cell: ICell): void {
+        const picked = this._pickedCell;
+        if (picked === null || Cell.Same(picked, cell) || !Cell.IsNeighbor(picked, cell)) {
+            this.pickCell(cell);
+            return;
+        }
+        this.clearPicked();
+        this.playTurn(this._game.SwapCells(picked, cell), cell);
+    }
+
+    public OnSwipe(from: ICell, to: ICell): void {
+        if (!this.canInput() || this._selectedBooster !== null) {
+            return;
+        }
+        if (!this._game.Accepts(TileInteractionType.Swap)) {
+            this.OnTileClick(from);
+            return;
+        }
+        this.clearPicked();
+        this.playTurn(this._game.SwapCells(from, to), from);
+    }
+
+    private pickCell(cell: ICell): void {
+        const same = this._pickedCell !== null && Cell.Same(this._pickedCell, cell);
+        this._pickedCell = same ? null : cell;
+        this._boardView.SetSelected(this._pickedCell);
+    }
+
+    private clearPicked(): void {
+        if (this._pickedCell === null) {
+            return;
+        }
+        this._pickedCell = null;
+        this._boardView.SetSelected(null);
     }
 
     public OnBoosterClick(type: BoosterType): void {
-        if (this._busy || this._game.State !== GameState.Playing) {
+        if (!this.canInput()) {
             return;
         }
-        const booster = this._game.Rules.GetBooster(type);
-        if (!booster) {
-            this._boostersView.PlayUnavailable(type);
-            return;
-        }
-        if (this._selectedBooster === booster.type) {
+        if (this._selectedBooster === type) {
             this.clearSelection();
             return;
         }
-        if (!this._game.Boosters.CanSpend(type)) {
+        if (!this._game.TrySelectBooster(type)) {
             this._boostersView.PlayUnavailable(type);
             return;
         }
-        this._selectedBooster = booster.type;
+        this._selectedBooster = type;
         this._firstCell = null;
-        this._boardView.SetSelected(null);
+        this.clearPicked();
         this._boostersView.Select(type);
     }
 
@@ -126,37 +181,35 @@ export class GameController {
             this._boardView.PlayInvalid(cell);
             return;
         }
-        this._busy = true;
+        this._flow.TryBeginTurn();
         this._boardView.Lock();
         const done = () => {
-            this._busy = false;
+            this._flow.TryEndTurn();
             this._boardView.Unlock();
             this.notifyFinished();
         };
         this._boardView.PlaySteps(result.Steps).then(done, (error) => {
-            if (typeof cc !== 'undefined' && cc.error) {
-                cc.error('GameController: ошибка анимации хода: ' + error);
-            }
+            this._logger.Error('GameController: ошибка анимации хода: ' + error);
             done();
         });
     }
 
+    private canInput(): boolean {
+        return this._flow.CanAcceptInput && this._game.State === GameState.Playing;
+    }
+
     private notifyFinished(): void {
-        if (this._busy || this._finishNotified) {
+        if (this._game.State !== GameState.Finished || !this._flow.TryEnd()) {
             return;
         }
-        if (this._game.State !== GameState.Finished) {
-            return;
-        }
-        this._finishNotified = true;
-        if (this.OnFinished) {
-            this.OnFinished(this._game.Result);
-        }
+        const result = this._game.Result;
+        this._dispatcher.Post((handler) => handler.OnMatchEnded(result));
     }
 
     private clearSelection(): void {
         this._selectedBooster = null;
         this._firstCell = null;
+        this._pickedCell = null;
         this._boostersView.ClearSelection();
         this._boardView.SetSelected(null);
     }

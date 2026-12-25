@@ -4,6 +4,21 @@
 
 Игра: https://tvix57.github.io/TestBlast/
 
+Правила разработки и обязательные проверки — в [AGENTS.md](AGENTS.md).
+
+## Режимы и управление
+
+- При запуске открывается главное меню: режим (**«Взрыв тайлов»**, **«Матч-3»**) и вид матча — галочка
+  **«Бесконечный»**. Без галочки цели и лимиты берутся из `assets/resources/config/game-config.json`,
+  с галочкой матч идёт без целей и лимитов (очки считаются, но кончиться сам матч не может — выходят через паузу).
+- После выбора режима открывается стартовый диалог с правилами; «В главное меню» возвращает к выбору режима.
+- Во время матча кнопка **«II»** в правом верхнем углу поля открывает паузу: «Продолжить» или «В главное меню».
+- Финальный диалог также позволяет выйти в главное меню.
+- Вид матча собирается каталогом `core/MatchParts.ts` (`MatchKind.Config` / `MatchKind.Endless`),
+  тексты для меню — в `game/dialogs/MatchKindOptions.ts`; правила режимов — в
+  [docs/features/](docs/features/README.md), долги рефактора и принятые решения — в
+  [REFACTOR_PLAN.md](REFACTOR_PLAN.md), план механики Match-3 — в [MATCH3_PLAN.md](MATCH3_PLAN.md).
+
 ## Требования
 
 - Cocos Creator **2.4.15** (путь к редактору можно переопределить переменной `COCOS_CREATOR_BIN`);
@@ -20,10 +35,10 @@
 | `npm run assets:check` | Валидация метаданных ассетов |
 | `npm run verify` | typecheck + тесты + валидация ассетов |
 | `npm run build:web` | Сборка web-mobile через CLI Cocos Creator → `build/web-mobile` |
-| `npm run pages:prepare` | Копирование сборки в `docs/` + `.nojekyll` |
+| `npm run pages:prepare` | Копирование сборки в `build/pages/` + `.nojekyll` |
 | `npm run pages:build` | `build:web` + `pages:prepare` |
-| `npm run pages:publish` | `pages:build` + публикация `docs/` в ветку `build` (её корень раздаёт GitHub Pages) |
-| `npm run pages:serve` | Локальный предпросмотр `docs/` на http://localhost:8080 |
+| `npm run pages:publish` | `pages:build` + публикация `build/pages/` в ветку `build` (её корень раздаёт GitHub Pages) |
+| `npm run pages:serve` | Локальный предпросмотр `build/pages/` на http://localhost:8080 |
 
 ## Публикация на GitHub Pages
 
@@ -39,10 +54,10 @@ npm run pages:publish
 Что происходит:
 
 1. Cocos Creator собирает `web-mobile` (`debug=false`, `md5Cache=true`) в `build/web-mobile`;
-2. сборка копируется в `docs/` и дополняется `.nojekyll`;
-3. `tools/publish-pages.mjs` создаёт коммит поверх `origin/build`, полностью заменяя содержимое ветки файлами из `docs/`, и делает `git push`. Рабочая копия и текущая ветка при этом не меняются.
+2. сборка копируется в `build/pages/` и дополняется `.nojekyll`;
+3. `tools/publish-pages.mjs` создаёт коммит поверх `origin/build`, полностью заменяя содержимое ветки файлами из `build/pages/`, и делает `git push`. Рабочая копия и текущая ветка при этом не меняются.
 
 Pages пересобирает сайт примерно за минуту после пуша. Все пути в сборке относительные,
 поэтому она корректно работает из подпапки `/TestBlast/`.
 
-`docs/` в git не хранится (см. `.gitignore`) — источник правды для сайта это ветка `build`.
+`build/pages/` в git не хранится (папка `build/` в `.gitignore`) — источник правды для сайта это ветка `build`.

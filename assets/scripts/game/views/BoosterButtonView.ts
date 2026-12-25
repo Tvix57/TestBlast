@@ -4,7 +4,10 @@ import { AnimationUtil } from '../ui/AnimationUtil';
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/hud.md#booster-button-view
 export class BoosterButtonView extends cc.Component {
+    public static readonly CLICK: string = 'booster-button-click';
+
     @property(cc.Sprite)
     public icon: cc.Sprite = null;
 
@@ -18,11 +21,9 @@ export class BoosterButtonView extends cc.Component {
     public teleportIcon: cc.SpriteFrame = null;
 
     private _type: BoosterType | null = null;
-    private _clickHandler: (type: BoosterType) => void = null;
 
-    public Setup(type: BoosterType, clickHandler: (type: BoosterType) => void): void {
+    public Setup(type: BoosterType): void {
         this._type = type;
-        this._clickHandler = clickHandler;
         if (this.icon) {
             const frame = this.resolveIcon(type);
             if (frame) {
@@ -63,8 +64,9 @@ export class BoosterButtonView extends cc.Component {
     }
 
     private onTouchEnd(): void {
-        if (this._type !== null && this._clickHandler) {
-            this._clickHandler(this._type);
+        if (this._type === null) {
+            return;
         }
+        this.node.emit(BoosterButtonView.CLICK, this._type);
     }
 }

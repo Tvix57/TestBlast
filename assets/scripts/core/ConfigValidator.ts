@@ -1,15 +1,21 @@
 import { BoosterTargeting, BoosterType } from './BoosterTypes';
 import { Cell, CeilType } from './Cell';
-import { IBoosterConfigFile, IEffectConfig, IFieldConfig, IFieldConfigFile, IGameConfig } from './Config';
+import {
+    IBoosterConfigFile, IEffectConfig, IFieldConfig, IFieldConfigFile, IGameConfig, ISuperTileRule
+} from './Config';
 import { EffectFactory } from './effects/BoardEffect';
+import { SpawnShapes } from './SpawnShape';
 import { COLOR_TILE_TYPES, SUPER_TILE_TYPES, TileType } from './Tile';
 
+// См. docs/architecture/core/config.md#config-validator
 export class ConfigValidator {
     public static ValidateGame(config: IGameConfig): void {
         ConfigValidator.require(config, 'game config');
-        ConfigValidator.requireNumber(config.match, 'match.targetScore', config.match && config.match.targetScore, 1);
-        ConfigValidator.requireNumber(config.match, 'match.movesLimit', config.match && config.match.movesLimit, 0);
-        ConfigValidator.requireNumber(config.match, 'match.timeLimitSeconds', config.match && config.match.timeLimitSeconds, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetScore', config.match && config.match.targetScore, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.movesLimit', config.match && config.match.movesLimit, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.timeLimitSeconds', config.match && config.match.timeLimitSeconds, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetMoves', config.match && config.match.targetMoves, 0);
+        ConfigValidator.requireOptionalNumber(config.match, 'match.targetTime', config.match && config.match.targetTime, 0);
         ConfigValidator.requireInteger(config.board, 'board.columns', config.board && config.board.columns, 2);
         ConfigValidator.requireInteger(config.board, 'board.rows', config.board && config.board.rows, 2);
         ConfigValidator.requireNumber(config.board, 'board.cellGapRatio', config.board && config.board.cellGapRatio, 0);
@@ -46,17 +52,69 @@ export class ConfigValidator {
 
     private static validateAnimation(config: IGameConfig): void {
         const animation = config.animation;
-        ConfigValidator.requireNumber(animation, 'animation.boardAppearStagger', animation && animation.boardAppearStagger, 0);
-        const numeric = [
-            'swapDuration', 'fallDuration', 'blastDuration', 'blastScale', 'blastStagger',
-            'spawnDuration', 'superSpawnDuration', 'shuffleDuration', 'invalidShakeDuration',
-            'invalidShakeOffset', 'boardAppearDuration'
-        ];
-        numeric.forEach((field) => {
-            ConfigValidator.requireNumber(animation, 'animation.' + field, animation && (animation as any)[field], 0);
+        ConfigValidator.requireSection(animation, 'animation');
+        ConfigValidator.validateTilesAnimation(animation.tiles);
+        ConfigValidator.validateBlastAnimation(animation.blast);
+        ConfigValidator.validateBoardAnimation(animation.board);
+        ConfigValidator.validateHudAnimation(animation.hud);
+        ConfigValidator.validateDialogsAnimation(animation.dialogs);
+    }
+
+    private static validateTilesAnimation(section: any): void {
+        ConfigValidator.requireSection(section, 'animation.tiles');
+        ConfigValidator.requireNumbers(section, 'animation.tiles', [
+            'swapDuration', 'fallDuration', 'spawnDuration', 'shuffleDuration'
+        ]);
+        ConfigValidator.requireStrings(section, 'animation.tiles', [
+            'swapEasing', 'fallEasing', 'spawnEasing', 'shuffleEasing'
+        ]);
+    }
+
+    private static validateBlastAnimation(section: any): void {
+        ConfigValidator.requireSection(section, 'animation.blast');
+        ConfigValidator.requireNumbers(section, 'animation.blast', [
+            'blastDuration', 'blastScale', 'blastStagger', 'blastChainDelay', 'superSpawnDuration'
+        ]);
+        ConfigValidator.requireStrings(section, 'animation.blast', [
+            'blastGrowEasing', 'blastShrinkEasing', 'superSpawnGrowEasing', 'superSpawnShrinkEasing'
+        ]);
+    }
+
+    private static validateBoardAnimation(section: any): void {
+        ConfigValidator.requireSection(section, 'animation.board');
+        ConfigValidator.requireNumbers(section, 'animation.board', [
+            'appearDuration', 'appearStagger', 'invalidShakeDuration', 'invalidShakeOffset'
+        ]);
+        ConfigValidator.requireStrings(section, 'animation.board', ['appearEasing']);
+    }
+
+    private static validateHudAnimation(section: any): void {
+        ConfigValidator.requireSection(section, 'animation.hud');
+        ConfigValidator.requireNumbers(section, 'animation.hud', ['tickSeconds', 'scoreGainDuration', 'scoreGainRise']);
+        ConfigValidator.requireNumber(section, 'animation.hud.scoreGainFontSize', section.scoreGainFontSize, 1);
+    }
+
+    private static validateDialogsAnimation(section: any): void {
+        ConfigValidator.requireSection(section, 'animation.dialogs');
+        ConfigValidator.requireNumbers(section, 'animation.dialogs', ['maskFade', 'openDuration', 'closeDuration']);
+        ConfigValidator.requireStrings(section, 'animation.dialogs', ['openEasing', 'closeEasing']);
+    }
+
+    private static requireNumbers(section: any, name: string, fields: string[]): void {
+        fields.forEach((field) => {
+            ConfigValidator.requireNumber(section, name + '.' + field, section[field], 0);
         });
-        if (typeof animation.fallEasing !== 'string' || animation.fallEasing.length === 0) {
-            throw new Error('animation.fallEasing must be a non-empty string');
+    }
+
+    private static requireStrings(section: any, name: string, fields: string[]): void {
+        fields.forEach((field) => {
+            ConfigValidator.requireString(section, name + '.' + field, section[field]);
+        });
+    }
+
+    private static requireSection(section: any, name: string): void {
+        if (!section) {
+            throw new Error('game config: ' + name + ' section is missing');
         }
     }
 
@@ -256,6 +314,7 @@ export class ConfigValidator {
             .map((type) => config.superTiles.effects[type]), 'booster config: superTiles.effects');
         const spawnRules = config.superTiles.spawnRules || [];
         spawnRules.forEach((rule) => {
+            ConfigValidator.requireSpawnShape(rule);
             (rule.types || []).forEach((type) => {
                 if (SUPER_TILE_TYPES.indexOf(type) < 0) {
                     throw new Error('booster config: unknown super tile type "' + type
@@ -263,6 +322,14 @@ export class ConfigValidator {
                 }
             });
         });
+    }
+
+    private static requireSpawnShape(rule: ISuperTileRule): void {
+        const known = SpawnShapes.All();
+        if (rule && rule.shape !== undefined && rule.shape !== null && known.indexOf(rule.shape) < 0) {
+            throw new Error('booster config: unknown spawn rule shape "' + rule.shape
+                + '" (known: ' + known.join(', ') + ')');
+        }
     }
 
     private static requireShapes(effects: IEffectConfig[], name: string): void {
@@ -296,6 +363,16 @@ export class ConfigValidator {
         }
     }
 
+    private static requireOptionalNumber(section: any, name: string, value: number, min: number): void {
+        ConfigValidator.require(section, name + ' section');
+        if (value === undefined) {
+            return;
+        }
+        if (typeof value !== 'number' || isNaN(value) || value < min) {
+            throw new Error(name + ' must be a number >= ' + min);
+        }
+    }
+
     private static requireInteger(section: any, name: string, value: number, min: number): void {
         ConfigValidator.require(section, name + ' section');
         if (typeof value !== 'number' || !isFinite(value) || !Number.isInteger(value) || value < min) {
@@ -314,6 +391,13 @@ export class ConfigValidator {
         ConfigValidator.require(section, name + ' section');
         if (typeof value !== 'number' || isNaN(value)) {
             throw new Error(name + ' must be a number');
+        }
+    }
+
+    private static requireString(section: any, name: string, value: string): void {
+        ConfigValidator.require(section, name + ' section');
+        if (typeof value !== 'string' || value.length === 0) {
+            throw new Error(name + ' must be a non-empty string');
         }
     }
 }

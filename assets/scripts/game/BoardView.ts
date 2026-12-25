@@ -1,17 +1,20 @@
 import { Board } from '../core/Board';
 import { ICell } from '../core/Cell';
 import { IAnimationConfig } from '../core/Config';
-import { ITurnStep } from '../core/TurnResult';
+import { ITurnStep } from '../core/turn/TurnResult';
 import { BoardController } from './controllers/BoardController';
+import { ITileClickHandler, ISwipeHandler } from './events/MatchEvents';
 import { IBoardStage } from './IBoardStage';
 import { IBoardView } from './IBoardView';
 import { IBoardZoneSize } from './layout/BoardLayout';
+import { ISwipeVector } from './tile/TileSwipe';
 import { NodeUtil } from './ui/NodeUtil';
 import { TileView } from './TileView';
 
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/board.md#board-view
 export class BoardView extends cc.Component implements IBoardView, IBoardStage {
 
     @property({ type: cc.Node, visible: true })
@@ -62,9 +65,27 @@ export class BoardView extends cc.Component implements IBoardView, IBoardStage {
         this._controller = new BoardController(this, board, animation);
     }
 
-    public SetClickHandler(handler: (cell: ICell) => void): void {
+    public AddHandler(handler: ITileClickHandler): void {
         if (this._controller) {
-            this._controller.SetClickHandler(handler);
+            this._controller.AddHandler(handler);
+        }
+    }
+
+    public RemoveHandler(handler: ITileClickHandler): void {
+        if (this._controller) {
+            this._controller.RemoveHandler(handler);
+        }
+    }
+
+    public AddSwipeHandler(handler: ISwipeHandler): void {
+        if (this._controller) {
+            this._controller.AddSwipeHandler(handler);
+        }
+    }
+
+    public RemoveSwipeHandler(handler: ISwipeHandler): void {
+        if (this._controller) {
+            this._controller.RemoveSwipeHandler(handler);
         }
     }
 
@@ -86,20 +107,26 @@ export class BoardView extends cc.Component implements IBoardView, IBoardStage {
         }
     }
 
-    public Build(): Promise<void> {
+    public async Build(): Promise<void> {
         if (!this._controller) {
             cc.error('BoardView: Build вызван до Init');
-            return Promise.resolve();
+            return;
         }
-        return this._controller.Build();
+        await this._controller.Build();
     }
 
-    public PlaySteps(steps: ITurnStep[]): Promise<void> {
-        return this._controller ? this._controller.PlaySteps(steps) : Promise.resolve();
+    public async PlaySteps(steps: ITurnStep[]): Promise<void> {
+        if (!this._controller) {
+            return;
+        }
+        await this._controller.PlaySteps(steps);
     }
 
-    public PlayInvalid(cell: ICell): Promise<void> {
-        return this._controller ? this._controller.PlayInvalid(cell) : Promise.resolve();
+    public async PlayInvalid(cell: ICell): Promise<void> {
+        if (!this._controller) {
+            return;
+        }
+        await this._controller.PlayInvalid(cell);
     }
 
     public CreateTileView(): TileView | null {
@@ -117,7 +144,8 @@ export class BoardView extends cc.Component implements IBoardView, IBoardStage {
             node.destroy();
             return null;
         }
-        view.ClickHandler = (cell: ICell) => this.forwardTileClick(cell);
+        node.on(TileView.CLICK, this.onTileClick, this);
+        node.on(TileView.SWIPE, this.onTileSwipe, this);
         return view;
     }
 
@@ -126,7 +154,8 @@ export class BoardView extends cc.Component implements IBoardView, IBoardStage {
             return;
         }
         view.CancelAnimations();
-        view.ClickHandler = null;
+        view.node.off(TileView.CLICK, this.onTileClick, this);
+        view.node.off(TileView.SWIPE, this.onTileSwipe, this);
         view.ClearBinding();
         this._pool.put(view.node);
     }
@@ -162,9 +191,15 @@ export class BoardView extends cc.Component implements IBoardView, IBoardStage {
         cc.error(message);
     }
 
-    private forwardTileClick(cell: ICell): void {
+    private onTileClick(cell: ICell): void {
         if (this._controller) {
             this._controller.OnTileClick(cell);
+        }
+    }
+
+    private onTileSwipe(cell: ICell, direction: ISwipeVector): void {
+        if (this._controller) {
+            this._controller.OnTileSwipe(cell, direction);
         }
     }
 

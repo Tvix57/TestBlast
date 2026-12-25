@@ -1,15 +1,18 @@
 import { Cell, ICell } from '../Cell';
 
+// См. docs/architecture/core/model.md#IBoardShape
 export interface IBoardShape {
     Columns: number;
     Rows: number;
     IsInside(row: number, col: number): boolean;
 }
 
+// См. docs/architecture/core/model.md#IBoardEffect
 export interface IBoardEffect {
     GetCells(board: IBoardShape, center: ICell, radius: number): ICell[];
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class RowEffect implements IBoardEffect {
     public GetCells(board: IBoardShape, center: ICell, _radius: number): ICell[] {
         const cells: ICell[] = [];
@@ -22,6 +25,7 @@ export class RowEffect implements IBoardEffect {
     }
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class ColumnEffect implements IBoardEffect {
     public GetCells(board: IBoardShape, center: ICell, _radius: number): ICell[] {
         const cells: ICell[] = [];
@@ -34,6 +38,7 @@ export class ColumnEffect implements IBoardEffect {
     }
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class SquareRadiusEffect implements IBoardEffect {
     public GetCells(board: IBoardShape, center: ICell, radius: number): ICell[] {
         const cells: ICell[] = [];
@@ -48,6 +53,7 @@ export class SquareRadiusEffect implements IBoardEffect {
     }
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class CircleRadiusEffect implements IBoardEffect {
     public GetCells(board: IBoardShape, center: ICell, radius: number): ICell[] {
         const cells: ICell[] = [];
@@ -68,6 +74,7 @@ export class CircleRadiusEffect implements IBoardEffect {
     }
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class WholeBoardEffect implements IBoardEffect {
     public GetCells(board: IBoardShape, _center: ICell, _radius: number): ICell[] {
         const cells: ICell[] = [];
@@ -80,6 +87,7 @@ export class WholeBoardEffect implements IBoardEffect {
     }
 }
 
+// См. docs/architecture/core/model.md#board-effect
 export class EffectFactory {
     private static _effects: { [shape: string]: IBoardEffect } = {
         row: new RowEffect(),

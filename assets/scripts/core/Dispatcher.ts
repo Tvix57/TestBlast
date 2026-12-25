@@ -1,6 +1,4 @@
-/**
- * Рассылка событий модели подписчикам (контроллеры слоя представления).
- */
+// См. docs/architecture/core/counters.md#dispatcher
 export class Dispatcher<T> {
     private _handlers: T[] = [];
 
@@ -27,6 +25,7 @@ export class Dispatcher<T> {
     }
 }
 
+// См. docs/architecture/core/counters.md#dispatcher
 export abstract class AbstractDispatcher<T> {
     protected _dispatcher: Dispatcher<T> = new Dispatcher<T>();
 

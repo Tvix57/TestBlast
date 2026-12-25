@@ -1,10 +1,9 @@
-import { GameSession } from '../assets/scripts/core/GameSession';
 import { GameLevelBuilder } from '../assets/scripts/core/GameLevelBuilder';
 import { CeilType } from '../assets/scripts/core/Cell';
 import { IFieldConfig } from '../assets/scripts/core/Config';
-import { Random } from '../assets/scripts/core/Random';
+import { ConfigValidator } from '../assets/scripts/core/ConfigValidator';
 import {
-    colorsOf, createBuilder, createLevelGame, fieldLayout, fieldLayouts, loadBoosterConfig, loadGameConfig
+    buildSession, colorsOf, createBuilder, createLevelGame, createRandom, fieldLayout, fieldLayouts, loadGameConfig
 } from './helpers';
 
 const BASE_SEED = 777;
@@ -122,27 +121,28 @@ describe('GameLevelBuilder: сиды', () => {
 
     it('соседние уровни не выдают совпадающих чисел', () => {
         const builder = createBuilder(BASE_SEED);
-        const firstSeed = builder.Resolve(1, 0).Seed;
-        const secondSeed = builder.Resolve(2, 0).Seed;
-        const thirdSeed = builder.Resolve(1, 1).Seed;
+        const series = (seed: number): number[] => {
+            const random = createRandom(seed);
+            return new Array(50).fill(0).map(() => random.Next());
+        };
 
-        Random.Reset(firstSeed);
-        const values = new Array(50).fill(0).map(() => Random.Next());
+        const first = series(builder.Resolve(1, 0).Seed);
+        const second = series(builder.Resolve(2, 0).Seed);
+        const third = series(builder.Resolve(1, 1).Seed);
 
-        Random.Reset(secondSeed);
-        values.forEach((value) => expect(Random.Next()).not.toBe(value));
-
-        Random.Reset(thirdSeed);
-        values.forEach((value) => expect(Random.Next()).not.toBe(value));
+        first.forEach((value, index) => {
+            expect(second[index]).not.toBe(value);
+            expect(third[index]).not.toBe(value);
+        });
     });
 
     it('поле меняется на новом варианте поля того же уровня', () => {
         const builder = createBuilder(BASE_SEED);
         const firstSetup = builder.Resolve(1, 0);
         const secondSetup = builder.Resolve(1, 1);
-        const first = GameSession.Create(firstSetup.Config, loadBoosterConfig(), firstSetup);
+        const first = buildSession(firstSetup);
         first.Start();
-        const second = GameSession.Create(secondSetup.Config, loadBoosterConfig(), secondSetup);
+        const second = buildSession(secondSetup);
         second.Start();
 
         expect(colorsOf(first)).not.toBe(colorsOf(second));
@@ -150,7 +150,7 @@ describe('GameLevelBuilder: сиды', () => {
 
     it('матч хранит свой уровень, вариант поля и сид', () => {
         const setup = createBuilder(BASE_SEED).Resolve(3, 2);
-        const game = GameSession.Create(setup.Config, loadBoosterConfig(), setup);
+        const game = buildSession(setup);
 
         expect(game.Level).toBe(3);
         expect(game.FieldVariant).toBe(2);
@@ -304,12 +304,31 @@ describe('GameLevelBuilder: сложность растёт от уровня', 
 
         setup.Config.score.perTile = 999;
         setup.Config.levels.colorsMax = 99;
-        setup.Config.animation.swapDuration = 99;
+        setup.Config.animation.tiles.swapDuration = 99;
+        setup.Config.animation.hud.scoreGainDuration = 99;
         setup.Config.shuffle.maxAttempts = 99;
 
         expect(source.score.perTile).not.toBe(999);
         expect(source.levels.colorsMax).not.toBe(99);
-        expect(source.animation.swapDuration).not.toBe(99);
+        expect(source.animation.tiles.swapDuration).not.toBe(99);
+        expect(source.animation.hud.scoreGainDuration).not.toBe(99);
         expect(source.shuffle.maxAttempts).not.toBe(99);
+    });
+});
+
+describe('GameLevelBuilder: необязательные поля матча', () => {
+    it('targetScore/movesLimit/timeLimitSeconds можно опустить — резолвится в 0 (бесконечный режим)', () => {
+        const config = loadGameConfig();
+        delete (config.match as any).targetScore;
+        delete (config.match as any).movesLimit;
+        delete (config.match as any).timeLimitSeconds;
+
+        expect(() => ConfigValidator.ValidateGame(config)).not.toThrow();
+
+        const builder = new GameLevelBuilder(config, BASE_SEED);
+        const match = builder.Resolve(1, 0).Config.match;
+        expect(match.targetScore).toBe(0);
+        expect(match.movesLimit).toBe(0);
+        expect(match.timeLimitSeconds).toBe(0);
     });
 });

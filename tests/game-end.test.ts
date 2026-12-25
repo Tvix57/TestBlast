@@ -1,4 +1,5 @@
 import { GameResult, GameState } from '../assets/scripts/core/GameResult';
+import { BlastFieldRules } from '../assets/scripts/core/blast/BlastFieldRules';
 import {
     checkerboard, colorsOfSeed, countTiles, createClock, createGame, startWithBoard, withCells
 } from './helpers';
@@ -20,7 +21,7 @@ describe('Завершение матча', () => {
 
     it('после победы таймер не идёт', () => {
         const clock = createClock();
-        const game = createGame({ targetScore: 30, timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ targetScore: 30, timeLimitSeconds: 60, clock: clock.source });
         startWithBoard(game, groupOfThree);
         game.ClickCell(4, 4);
         const remaining = game.Timer.Remaining;
@@ -42,7 +43,7 @@ describe('Завершение матча', () => {
 
     it('поражение по времени', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 1, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 1, clock: clock.source });
         startWithBoard(game, checkerboard());
 
         clock.advance(1.5);
@@ -55,7 +56,7 @@ describe('Завершение матча', () => {
 
     it('ExpireTimer завершает матч поражением и обнуляет таймер', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
         startWithBoard(game, checkerboard());
 
         clock.advance(61);
@@ -88,7 +89,7 @@ describe('Завершение матча', () => {
 
     it('ход после метки окончания даёт поражение по таймеру', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, clock: clock.source });
         startWithBoard(game, groupOfThree);
 
         clock.advance(61);
@@ -100,7 +101,7 @@ describe('Завершение матча', () => {
 
     it('без лимита времени ExpireTimer не завершает матч', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 0, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 0, clock: clock.source });
         startWithBoard(game, checkerboard());
 
         clock.advance(1000);
@@ -129,7 +130,7 @@ describe('Перезапуск матча', () => {
 
     it('Start возвращает полный таймер и снимает паузу', () => {
         const clock = createClock();
-        const game = createGame({ timeLimitSeconds: 60, targetScore: 100000, clock: clock.now });
+        const game = createGame({ timeLimitSeconds: 60, targetScore: 100000, clock: clock.source });
         game.Start();
         clock.advance(20);
         game.Pause();
@@ -147,7 +148,7 @@ describe('Перезапуск матча', () => {
         for (let seed = 1; seed <= 20; seed++) {
             const game = createGame({ seed });
             game.Start();
-            expect(game.Board.HasGroup(game.Config.board.minGroupSize)).toBe(true);
+            expect(BlastFieldRules.HasAvailableMove(game.Board, game.Config.board.minGroupSize)).toBe(true);
         }
     });
 

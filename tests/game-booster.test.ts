@@ -1,6 +1,6 @@
 import { BoosterType } from '../assets/scripts/core/BoosterRules';
-import { IBlastStep } from '../assets/scripts/core/TurnResult';
-import { TurnStepType } from '../assets/scripts/core/TurnStepType';
+import { IBlastStep } from '../assets/scripts/core/turn/TurnResult';
+import { TurnStepType } from '../assets/scripts/core/turn/TurnStepType';
 import {
     checkerboard, countTiles, createGame, expectedChainPoints, loadBoosterConfig, loadGameConfig,
     startWithBoard, withCells
@@ -25,6 +25,17 @@ describe('Бустер «бомба»', () => {
         expect(game.Boosters.GetCount(BoosterType.Bomb)).toBe(bomb.charges - 1);
         expect(game.Moves.Left).toBe(5);
         expect(countTiles(game.Board)).toBe(gameConfig.board.columns * gameConfig.board.rows);
+    });
+
+    it('при usesMove = true бомба тратит ход', () => {
+        const configWithCost = loadBoosterConfig();
+        configWithCost.boosters.find((item) => item.type === BoosterType.Bomb).usesMove = true;
+        const game = createGame({ movesLimit: 5, targetScore: 100000, boosterConfig: configWithCost });
+        startWithBoard(game, checkerboard());
+
+        game.UseBooster(BoosterType.Bomb, [{ Row: 4, Col: 4, Type: 0, Tile: null }]);
+
+        expect(game.Moves.Left).toBe(4);
     });
 
     it('без зарядов бустер не срабатывает', () => {
@@ -148,6 +159,62 @@ describe('Бустер «телепорт»', () => {
         ]);
 
         expect(game.Moves.Left).toBe(4);
+    });
+
+    it('обмен без сложившейся группы тоже тратит ход, если бустер стоит хода', () => {
+        const configWithCost = loadBoosterConfig();
+        configWithCost.boosters.find((item) => item.type === BoosterType.Teleport).usesMove = true;
+        const game = createGame({ movesLimit: 5, targetScore: 100000, boosterConfig: configWithCost });
+        startWithBoard(game, withCells(checkerboard(), [[2, 0, 'P']]));
+
+        const result = game.UseBooster(BoosterType.Teleport, [
+            { Row: 0, Col: 0, Type: 0, Tile: null },
+            { Row: 2, Col: 0, Type: 0, Tile: null }
+        ]);
+
+        expect(result.Steps.map((step) => step.Type)).toEqual([TurnStepType.Swap]);
+        expect(game.Moves.Left).toBe(4);
+    });
+
+    it('обмен без сложившейся группы не тратит ход, если бустер бесплатный', () => {
+        const game = createGame({ movesLimit: 5, targetScore: 100000 });
+        startWithBoard(game, withCells(checkerboard(), [[2, 0, 'P']]));
+
+        game.UseBooster(BoosterType.Teleport, [
+            { Row: 0, Col: 0, Type: 0, Tile: null },
+            { Row: 2, Col: 0, Type: 0, Tile: null }
+        ]);
+
+        expect(game.Moves.Left).toBe(5);
+    });
+});
+
+
+describe('GameSession: готовность бустера к выбору', () => {
+    it('бустер с зарядом и правилом режима выбирается', () => {
+        const game = createGame();
+        game.Start();
+
+        expect(game.TrySelectBooster(BoosterType.Bomb)).toBe(true);
+    });
+
+    it('бустер без зарядов не выбирается и заряды не тратятся', () => {
+        const config = loadBoosterConfig();
+        config.boosters.forEach((item) => {
+            item.charges = 0;
+        });
+        const game = createGame({ boosterConfig: config });
+        game.Start();
+
+        expect(game.TrySelectBooster(BoosterType.Bomb)).toBe(false);
+        expect(game.Boosters.GetCount(BoosterType.Bomb)).toBe(0);
+    });
+
+    it('бустер, которого нет в правилах режима, не выбирается', () => {
+        const game = createGame();
+        game.Start();
+
+        expect(game.TrySelectBooster('unknown' as BoosterType)).toBe(false);
     });
 });
 

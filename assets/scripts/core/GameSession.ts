@@ -2,64 +2,126 @@ import { Board } from './Board';
 import { BoosterInventory } from './BoosterInventory';
 import { BoosterRules, BoosterType } from './BoosterRules';
 import { ICell } from './Cell';
-import { IBoosterConfigFile, IGameConfig } from './Config';
+import { IGameConfig } from './Config';
+import {
+    IGameSessionContext, IGameSessionInstructions, IWinGoalInstruction
+} from './gameinstructions/GameInstructionInterfaces';
+import { GameInstructions } from './gameinstructions/GameInstructions';
+import { IInstructionsFactory } from './gameinstructions/IInstructionsFactory';
 import { GameResult, GameState } from './GameResult';
+import { IGameSessionBuilder } from './GameSessionBuilder';
+import { IInteraction, TileInteractionType } from './InstructionTypes';
+import { IMatchParts } from './MatchParts';
 import { MatchTimer } from './MatchTimer';
 import { MovesCounter } from './MovesCounter';
-import { Random } from './Random';
 import { ScoreCounter } from './ScoreCounter';
-import { ITurnResult, ITurnStep } from './TurnResult';
-import { TurnResolver } from './TurnResolver';
+import { SessionStateMachine } from './state/SessionStateMachine';
+import { ITurnHooks } from './turn/ITurnHooks';
+import { ITurnOutcome, ITurnResult, ITurnStep } from './turn/TurnResult';
+import { ITurnResolver, ITurnResolverFactory } from './turn/TurnResolver';
 
+// См. docs/architecture/core/session/lifecycle.md#IGameInfo
 export interface IGameInfo {
     Level: number;
     FieldVariant: number;
     Seed: number;
 }
 
-export class GameSession {
+// См. docs/architecture/core/session/lifecycle.md#ILevelInfo
+export interface ILevelInfo {
+    Level: number;
+    FieldVariant: number;
+}
+
+// См. docs/architecture/core/session/lifecycle.md#IMatchLimits
+export interface IMatchLimits {
+    MovesLimit: number;
+    TimeLimitSeconds: number;
+}
+
+// См. docs/architecture/core/session/lifecycle.md#IGameSessionParts
+export interface IGameSessionParts {
+    Board: Board;
+    Score: ScoreCounter;
+    Moves: MovesCounter;
+    Timer: MatchTimer;
+    Boosters: BoosterInventory;
+    Rules: BoosterRules;
+    Instructions: IGameSessionInstructions;
+    InstructionsFactory: IInstructionsFactory;
+    Info: IGameInfo;
+    TargetScore: number;
+    Match: IMatchLimits;
+    Config: IGameConfig;
+    Factory: IGameSessionBuilder | null;
+    MatchParts: IMatchParts;
+    ResolverFactory: ITurnResolverFactory;
+}
+
+// См. docs/architecture/core/session/lifecycle.md#game-session
+export class GameSession implements IGameSessionContext, ITurnHooks {
     private _config: IGameConfig;
-    private _boosterConfig: IBoosterConfigFile;
     private _rules: BoosterRules;
     private _board: Board;
     private _score: ScoreCounter;
     private _moves: MovesCounter;
     private _timer: MatchTimer;
     private _boosters: BoosterInventory;
-    private _resolver: TurnResolver;
-    private _state: GameState = GameState.Waiting;
+    private _resolver: ITurnResolver;
+    private _machine: SessionStateMachine = new SessionStateMachine();
     private _result: GameResult = GameResult.None;
-    private _paused: boolean = false;
     private _level: number;
     private _fieldVariant: number;
     private _seed: number;
+    private _targetScore: number;
+    private _match: IMatchLimits;
+    private _instructions: IGameSessionInstructions;
+    private _instructionsFactory: IInstructionsFactory;
+    private _builder: IGameSessionBuilder;
+    private _matchParts: IMatchParts;
 
-    constructor(config: IGameConfig, boosterConfig: IBoosterConfigFile, info: IGameInfo, now?: () => number) {
-        Random.Reset(info.Seed);
-        this._config = config;
-        this._boosterConfig = boosterConfig;
-        this._rules = new BoosterRules(boosterConfig);
-        this._level = info.Level;
-        this._fieldVariant = info.FieldVariant;
-        this._seed = info.Seed;
-        this._board = new Board(config.board);
-        this._score = new ScoreCounter();
-        this._moves = new MovesCounter();
-        this._timer = new MatchTimer(config.match.timeLimitSeconds, now);
-        this._boosters = new BoosterInventory();
-        this._resolver = new TurnResolver(
-            this._board, config, this._rules, this._score, this._moves, this._boosters,
-            (steps: ITurnStep[]) => this.resolveTurnEnd(steps),
-            () => this.evaluateEnd()
-        );
-    }
-
-    public static Create(config: IGameConfig, boosterConfig: IBoosterConfigFile, info: IGameInfo, now?: () => number): GameSession {
-        return new GameSession(config, boosterConfig, info, now);
+    constructor(parts: IGameSessionParts) {
+        this._config = parts.Config;
+        this._rules = parts.Rules;
+        this._board = parts.Board;
+        this._score = parts.Score;
+        this._moves = parts.Moves;
+        this._timer = parts.Timer;
+        this._boosters = parts.Boosters;
+        this._level = parts.Info.Level;
+        this._fieldVariant = parts.Info.FieldVariant;
+        this._seed = parts.Info.Seed;
+        this._targetScore = parts.TargetScore;
+        this._match = parts.Match;
+        this._instructions = GameInstructions.Clone(parts.Instructions);
+        this._instructionsFactory = parts.InstructionsFactory;
+        this._builder = parts.Factory;
+        this._matchParts = parts.MatchParts;
+        this._resolver = parts.ResolverFactory.CreateResolver(this);
     }
 
     public get Board(): Board {
         return this._board;
+    }
+
+    public get Resolver(): ITurnResolver {
+        return this._resolver;
+    }
+
+    public get Goals(): IWinGoalInstruction[] {
+        return this._instructions.Goals;
+    }
+
+    public get IsEndless(): boolean {
+        return this._instructions.Goals.length === 0 && this._instructions.LoseConditions.length === 0;
+    }
+
+    public GetInstructionsFactory(): IInstructionsFactory {
+        return this._instructionsFactory;
+    }
+
+    public get MatchParts(): IMatchParts {
+        return this._matchParts;
     }
 
     public get Score(): ScoreCounter {
@@ -78,10 +140,6 @@ export class GameSession {
         return this._config;
     }
 
-    public get BoosterConfig(): IBoosterConfigFile {
-        return this._boosterConfig;
-    }
-
     public get Boosters(): BoosterInventory {
         return this._boosters;
     }
@@ -91,7 +149,11 @@ export class GameSession {
     }
 
     public get TargetScore(): number {
-        return this._config.match.targetScore;
+        return this._targetScore;
+    }
+
+    public get MatchLimits(): IMatchLimits {
+        return this._match;
     }
 
     public get Level(): number {
@@ -107,11 +169,11 @@ export class GameSession {
     }
 
     public get State(): GameState {
-        return this._state;
+        return this._machine.State;
     }
 
     public get IsFinished(): boolean {
-        return this._state === GameState.Finished;
+        return this._machine.IsFinished;
     }
 
     public get Result(): GameResult {
@@ -119,100 +181,138 @@ export class GameSession {
     }
 
     public Start(): void {
-        this._state = GameState.Playing;
+        this._machine.TryStart();
         this._result = GameResult.None;
-        this._paused = false;
         this._score.Reset();
-        this._moves.Configure(this._config.match.movesLimit);
-        this._timer.Configure(this._config.match.timeLimitSeconds);
+        this._moves.Configure(this._match.MovesLimit);
+        this._timer.Configure(this._match.TimeLimitSeconds);
         this._timer.Start();
         this._boosters.Configure(this._rules.GetBoosters());
         this._board.Clear();
         this._board.Fill();
-        this._resolver.EnsureGroup();
+        this._resolver.EnsureStart();
+    }
+
+    public ProgressAfter(result: GameResult): ILevelInfo {
+        return result === GameResult.Win
+            ? { Level: this.Level + 1, FieldVariant: 0 }
+            : { Level: this.Level, FieldVariant: this.FieldVariant + 1 };
+    }
+
+    public NextLevel(): GameSession {
+        const info = this.ProgressAfter(GameResult.Win);
+        return this.requireBuilder().CreateLike(this, info.Level, info.FieldVariant);
+    }
+
+    public RestartLevel(): GameSession {
+        const info = this.ProgressAfter(GameResult.Lose);
+        return this.requireBuilder().CreateLike(this, info.Level, info.FieldVariant);
+    }
+
+    public LoadField(fieldVariant: number): GameSession {
+        return this.requireBuilder().CreateLike(this, this.Level, fieldVariant);
     }
 
     public Pause(): void {
-        if (this._state !== GameState.Playing || this._paused) {
+        if (!this._machine.TryPause()) {
             return;
         }
-        this._paused = true;
         this._timer.Pause();
     }
 
     public Resume(): void {
-        if (!this._paused) {
+        if (!this._machine.TryResume()) {
             return;
         }
-        this._paused = false;
-        if (this._state === GameState.Playing) {
-            this._timer.Resume();
-        }
+        this._timer.Resume();
     }
 
     public ExpireTimer(): void {
-        if (!this.canPlay() || !this._timer.IsExpired) {
+        if (!this._machine.CanAcceptInput || !this._timer.IsExpired) {
             return;
         }
         this._timer.Expire();
-        this.finish(GameResult.Lose);
+        this.CheckEndGame();
+    }
+
+    public Interact(intent: IInteraction): ITurnResult {
+        if (!this._machine.CanAcceptInput || !this.accepts(intent)) {
+            return this.createRejected();
+        }
+        return this.applyOutcome(this._resolver.Execute(intent));
     }
 
     public ClickCell(row: number, col: number): ITurnResult {
-        if (!this.canPlay()) {
-            return this.createRejected();
-        }
-        const outcome = this._resolver.Click(row, col);
-        return outcome.Accepted ? this.createAccepted(outcome.Steps) : this.createRejected();
+        const cell = this._board.GetCell(row, col);
+        return cell
+            ? this.Interact({ Type: TileInteractionType.Click, Cells: [cell] })
+            : this.createRejected();
+    }
+
+    public SwapCells(first: ICell, second: ICell): ITurnResult {
+        return first && second
+            ? this.Interact({ Type: TileInteractionType.Swap, Cells: [first, second] })
+            : this.createRejected();
     }
 
     public UseBooster(type: BoosterType, cells: ICell[]): ITurnResult {
-        if (!this.canPlay()) {
-            return this.createRejected();
-        }
-        const outcome = this._resolver.UseBooster(type, cells);
+        return this.Interact({ Type: TileInteractionType.UseBooster, Cells: cells || [], Booster: type });
+    }
+
+    public TrySelectBooster(type: BoosterType): boolean {
+        return !!this._rules.GetBooster(type) && this._boosters.CanSpend(type);
+    }
+
+    public Accepts(type: TileInteractionType): boolean {
+        return this._instructions.Interactions.indexOf(type) !== -1;
+    }
+
+    private accepts(intent: IInteraction): boolean {
+        return !!intent && this.Accepts(intent.Type);
+    }
+
+    private applyOutcome(outcome: ITurnOutcome): ITurnResult {
         return outcome.Accepted ? this.createAccepted(outcome.Steps) : this.createRejected();
     }
 
-    private canPlay(): boolean {
-        return this._state === GameState.Playing && !this._paused;
-    }
-
-    private resolveTurnEnd(steps: ITurnStep[]): void {
-        if (this.evaluateEnd() !== GameResult.None) {
+    public ResolveTurnEnd(steps: ITurnStep[]): void {
+        if (this.CheckEndGame() !== GameResult.None) {
             return;
         }
-        if (this._board.HasAvailableMove(this._config.board.minGroupSize)) {
+        const resolver = this._resolver;
+        if (resolver.HasAvailableMove()) {
             return;
         }
-        if (!this._resolver.TryShuffle(steps)) {
+        if (!resolver.TryShuffle(steps)) {
             this.finish(GameResult.Lose);
         }
     }
 
-    private evaluateEnd(): GameResult {
-        if (this._state === GameState.Finished) {
+    public CheckEndGame(): GameResult {
+        if (this._machine.IsFinished) {
             return this._result;
         }
-        if (this._score.Get() >= this.TargetScore) {
+        if (this._instructions.WinConditions.some((condition) => condition.IsSatisfied(this))) {
             return this.finish(GameResult.Win);
         }
-        if (this._moves.IsEnabled && this._moves.Left <= 0) {
-            return this.finish(GameResult.Lose);
-        }
-        if (this._timer.IsExpired) {
+        if (this._instructions.LoseConditions.some((condition) => condition.IsSatisfied(this))) {
             return this.finish(GameResult.Lose);
         }
         return GameResult.None;
     }
 
+    private requireBuilder(): IGameSessionBuilder {
+        if (!this._builder) {
+            throw new Error('GameSession: не задана фабрика для перехода на новый уровень');
+        }
+        return this._builder;
+    }
+
     private finish(result: GameResult): GameResult {
-        if (this._state === GameState.Finished) {
+        if (!this._machine.TryFinish()) {
             return this._result;
         }
-        this._state = GameState.Finished;
         this._result = result;
-        this._paused = false;
         this._timer.Pause();
         return result;
     }

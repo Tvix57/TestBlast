@@ -1,4 +1,4 @@
-import { DefaultSceneLayout, ISceneManager, SceneType } from './ISceneManager';
+import { ISceneManager, SceneLayouts, SceneType } from './ISceneManager';
 import { NodeUtil } from '../ui/NodeUtil';
 
 const { ccclass, property } = cc._decorator;
@@ -10,6 +10,7 @@ interface ISceneEntry {
 }
 
 @ccclass
+// См. docs/architecture/game/tile-and-ui.md#scene-manager
 export class SceneManagerComponent extends cc.Component implements ISceneManager {
     @property({ type: [cc.Prefab], visible: true })
     public scenePrefabs!: cc.Prefab[];
@@ -18,7 +19,7 @@ export class SceneManagerComponent extends cc.Component implements ISceneManager
     public startScene: SceneType = SceneType.MainScene;
 
     @property({ type: cc.Integer, visible: true })
-    public startLayout: number = DefaultSceneLayout(SceneType.MainScene);
+    public startLayout: number = SceneLayouts.Default(SceneType.MainScene);
 
     private _sceneStack: ISceneEntry[] = [];
 

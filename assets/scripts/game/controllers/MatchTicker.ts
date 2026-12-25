@@ -1,45 +1,44 @@
 import { MatchTimer } from '../../core/MatchTimer';
+import { ISessionHolder } from '../ISessionHolder';
 
-/** Планировщик тика: в сцене — `cc.Component.schedule`, в тестах — фейк. */
+// См. docs/architecture/game/composition.md#IMatchScheduler
 export interface IMatchScheduler {
     Schedule(callback: () => void, intervalSeconds: number): void;
     Unschedule(callback: () => void): void;
 }
 
-export class MatchTicker {
-    private static readonly INTERVAL_SECONDS: number = 1;
+// См. docs/architecture/game/composition.md#ITickerHandler
+export interface ITickerHandler {
+    OnTick(): void;
+    OnExpired(): void;
+}
 
+// См. docs/architecture/game/composition.md#match-ticker
+export class MatchTicker {
     private _scheduler: IMatchScheduler;
-    private _readTimer: () => MatchTimer;
-    private _onTime: (remainingSeconds: number, limitSeconds: number) => void;
-    private _onExpired: () => void;
+    private _holder: ISessionHolder;
+    private _handler: ITickerHandler;
     private _tick: () => void;
     private _scheduled: boolean = false;
 
-    constructor(
-        scheduler: IMatchScheduler,
-        readTimer: () => MatchTimer,
-        onTime: (remainingSeconds: number, limitSeconds: number) => void,
-        onExpired: () => void
-    ) {
+    constructor(scheduler: IMatchScheduler, holder: ISessionHolder, handler: ITickerHandler) {
         this._scheduler = scheduler;
-        this._readTimer = readTimer;
-        this._onTime = onTime;
-        this._onExpired = onExpired;
+        this._holder = holder;
+        this._handler = handler;
         this._tick = () => this.Refresh();
     }
 
     public get CanTick(): boolean {
-        const timer = this._readTimer();
+        const timer = this.readTimer();
         return !!timer && timer.IsEnabled;
     }
 
-    public Start(): void {
+    public Start(intervalSeconds: number): void {
         if (!this.CanTick || this._scheduled) {
             return;
         }
         this._scheduled = true;
-        this._scheduler.Schedule(this._tick, MatchTicker.INTERVAL_SECONDS);
+        this._scheduler.Schedule(this._tick, intervalSeconds);
         this.Refresh();
     }
 
@@ -52,13 +51,18 @@ export class MatchTicker {
     }
 
     public Refresh(): void {
-        const timer = this._readTimer();
+        const timer = this.readTimer();
         if (!timer || !timer.IsEnabled) {
             return;
         }
-        this._onTime(timer.Remaining, timer.Limit);
+        this._handler.OnTick();
         if (timer.IsExpired) {
-            this._onExpired();
+            this._handler.OnExpired();
         }
+    }
+
+    private readTimer(): MatchTimer {
+        const session = this._holder.Session;
+        return session ? session.Timer : null;
     }
 }

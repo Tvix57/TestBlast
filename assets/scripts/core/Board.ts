@@ -1,33 +1,39 @@
 import { Cell, CeilType, ICell } from './Cell';
 import { IBoardConfig } from './Config';
-import { Random } from './Random';
+import { IRandom } from './Random';
 import { Tile, TileType } from './Tile';
 
+// См. docs/architecture/core/model.md#ITileMove
 export interface ITileMove {
     Tile: Tile;
     From: ICell;
     To: ICell;
 }
 
+// См. docs/architecture/core/model.md#ITileSpawn
 export interface ITileSpawn {
     Tile: Tile;
     Cell: ICell;
     FromRow: number;
 }
 
+// См. docs/architecture/core/model.md#ITilePlacement
 export interface ITilePlacement {
     Tile: Tile;
     Cell: ICell;
 }
 
+// См. docs/architecture/core/model.md#board
 export class Board {
     private _cells: ICell[][] = [];
     private _nextTileId: number = 0;
     private _config: IBoardConfig;
     private _repeatChance: number;
+    private _random: IRandom;
 
-    constructor(config: IBoardConfig) {
+    constructor(config: IBoardConfig, random: IRandom) {
         this._config = config;
+        this._random = random;
         const chance = config.repeatChance;
         this._repeatChance = isFinite(chance) ? Math.max(0, Math.min(1, chance)) : 0;
         const types = config.cells || [];
@@ -94,10 +100,10 @@ export class Board {
     private pickType(previousType: TileType): TileType {
         const colors = this._config.colors;
         if (!previousType || colors.length < 2 || colors.indexOf(previousType) < 0) {
-            return colors[Random.NextInt(colors.length)];
+            return colors[this._random.NextInt(colors.length)];
         }
         const otherChance = (1 - this._repeatChance) / (colors.length - 1);
-        let roll = Random.Next();
+        let roll = this._random.Next();
         for (let index = 0; index < colors.length; index++) {
             roll -= colors[index] === previousType ? this._repeatChance : otherChance;
             if (roll < 0) {
@@ -131,68 +137,6 @@ export class Board {
             }
         }
         return placements;
-    }
-
-    public FindGroup(row: number, col: number): ICell[] {
-        const start = this.GetCell(row, col);
-        if (!start || !Cell.CanHoldTile(start) || !start.Tile || !start.Tile.IsMatchable) {
-            return [];
-        }
-        const type = start.Tile.Type;
-        const visited = new Set<number>();
-        const result: ICell[] = [];
-        const queue: ICell[] = [start];
-        let head = 0;
-        while (head < queue.length) {
-            const cell = queue[head++];
-            const key = Cell.Key(cell.Row, cell.Col, this.Columns);
-            if (visited.has(key) || !cell.Tile || !cell.Tile.IsMatchable || cell.Tile.Type !== type) {
-                continue;
-            }
-            visited.add(key);
-            result.push(cell);
-            this.pushNeighbour(queue, visited, cell.Row - 1, cell.Col);
-            this.pushNeighbour(queue, visited, cell.Row + 1, cell.Col);
-            this.pushNeighbour(queue, visited, cell.Row, cell.Col - 1);
-            this.pushNeighbour(queue, visited, cell.Row, cell.Col + 1);
-        }
-        return result;
-    }
-
-    public HasGroup(minGroupSize: number): boolean {
-        return this.FindFirstGroup(minGroupSize).length > 0;
-    }
-
-    public HasClickableSuper(): boolean {
-        for (let row = 0; row < this.Rows; row++) {
-            for (let col = 0; col < this.Columns; col++) {
-                const cell = this._cells[row][col];
-                if (Cell.CanHoldTile(cell) && cell.Tile && cell.Tile.IsSuper) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    public HasAvailableMove(minGroupSize: number): boolean {
-        return this.HasGroup(minGroupSize) || this.HasClickableSuper();
-    }
-
-    public FindFirstGroup(minGroupSize: number): ICell[] {
-        for (let row = 0; row < this.Rows; row++) {
-            for (let col = 0; col < this.Columns; col++) {
-                const tile = this._cells[row][col].Tile;
-                if (!tile || !tile.IsMatchable) {
-                    continue;
-                }
-                const group = this.FindGroup(row, col);
-                if (group.length >= minGroupSize) {
-                    return group;
-                }
-            }
-        }
-        return [];
     }
 
     public DropTiles(): ITileMove[] {
@@ -289,7 +233,7 @@ export class Board {
             }
         }
         for (let i = tiles.length - 1; i > 0; i--) {
-            const j = Random.NextInt(i + 1);
+            const j = this._random.NextInt(i + 1);
             const swap = tiles[i];
             tiles[i] = tiles[j];
             tiles[j] = swap;
@@ -310,13 +254,5 @@ export class Board {
             }
         }
         return placements;
-    }
-
-    private pushNeighbour(queue: ICell[], visited: Set<number>, row: number, col: number): void {
-        const cell = this.GetCell(row, col);
-        if (!cell || !Cell.CanHoldTile(cell) || visited.has(Cell.Key(row, col, this.Columns))) {
-            return;
-        }
-        queue.push(cell);
     }
 }

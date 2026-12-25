@@ -1,3 +1,4 @@
+// См. docs/architecture/game/tile-and-ui.md#IBoardMetrics
 export interface IBoardMetrics {
     cellSize: number;
     step: number;
@@ -5,11 +6,13 @@ export interface IBoardMetrics {
     boardHeight: number;
 }
 
+// См. docs/architecture/game/tile-and-ui.md#IBoardZoneSize
 export interface IBoardZoneSize {
     width: number;
     height: number;
 }
 
+// См. docs/architecture/game/tile-and-ui.md#IBoardLayoutOptions
 export interface IBoardLayoutOptions {
     gapRatio: number;
     paddingRatio: number;
@@ -19,15 +22,13 @@ export interface IBoardLayoutOptions {
     hasInner: boolean;
 }
 
+// См. docs/architecture/game/tile-and-ui.md#IBoardPosition
 export interface IBoardPosition {
     x: number;
     y: number;
 }
 
-/**
- * Чистая математика раскладки поля: без `cc`, поэтому проверяется Jest.
- * BoardView только применяет метрики к узлам и переводит позиции в `cc.Vec3`.
- */
+// См. docs/architecture/game/tile-and-ui.md#board-layout
 export class BoardLayout {
     public static Metrics(rows: number, columns: number, zone: IBoardZoneSize, options: IBoardLayoutOptions): IBoardMetrics {
         const safeRows = Math.max(1, Math.floor(rows));

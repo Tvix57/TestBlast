@@ -5,6 +5,7 @@ import { GameContext } from '../core/GameContext';
 import { IDialogManager } from './dialogs/IDialogManager';
 import { ISceneManager } from './scenes/ISceneManager';
 
+// См. docs/architecture/game/composition.md#root
 export class Root {
     private static _instance: Root = null;
 
@@ -55,6 +56,9 @@ export class Root {
         ConfigValidator.ValidateBoosters(boosterConfig);
         ConfigValidator.ValidateFields(fieldConfigs, config.board.minGroupSize);
         const fields = fieldConfigs.map((fieldConfig) => FieldLayout.FromConfig(fieldConfig, config.board));
+        if (dialogs) {
+            dialogs.SetAnimation(config.animation.dialogs);
+        }
         this._dialogs = dialogs;
         this._scenes = scenes;
         this._context = new GameContext(config, boosterConfig, fields);

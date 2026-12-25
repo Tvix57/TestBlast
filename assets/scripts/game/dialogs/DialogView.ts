@@ -1,10 +1,14 @@
-import { DialogType, IDialogOptions, IDialogView } from './IDialogManager';
+import { IDialogAnimationConfig } from '../../core/Config';
+import { AnimationUtil } from '../ui/AnimationUtil';
+import { DialogType, IDialogActions, IDialogOptions, IDialogView } from './IDialogManager';
 
 const { ccclass, property } = cc._decorator;
 
-/** База диалога: затемнение, панель, закрытие по фону и подтверждение. */
 @ccclass
+// См. docs/architecture/game/dialogs.md#dialog-view
 export class DialogView extends cc.Component implements IDialogView {
+    public static readonly CLOSE_REQUEST: string = 'dialog-close-request';
+
     @property({ type: cc.Node, visible: true })
     public mask!: cc.Node;
 
@@ -16,12 +20,12 @@ export class DialogView extends cc.Component implements IDialogView {
 
     private _type: DialogType = DialogType.StartDialog;
     private _options: IDialogOptions = {};
-    private _onConfirm: () => void = null;
-    private _onCloseRequest: ((onClosed?: () => void) => void) | null = null;
     private _handled: boolean = false;
     private _closing: boolean = false;
     private _closeOnBackground: boolean = false;
     private _confirmButton: cc.Button | null = null;
+    private _menuButton: cc.Button | null = null;
+    private _animation: IDialogAnimationConfig | null = null;
 
     protected onLoad(): void {
         if (this.mask) {
@@ -34,6 +38,7 @@ export class DialogView extends cc.Component implements IDialogView {
             this.mask.off(cc.Node.EventType.TOUCH_END, this.onMaskClick, this);
         }
         this.UnbindConfirmButton();
+        this.UnbindMenuButton();
     }
 
     protected BindConfirmButton(button: cc.Button | null): void {
@@ -53,8 +58,30 @@ export class DialogView extends cc.Component implements IDialogView {
         }
     }
 
+    protected BindMenuButton(button: cc.Button | null): void {
+        this.UnbindMenuButton();
+        if (!button || !button.node) {
+            return;
+        }
+        this._menuButton = button;
+        button.node.on('click', this.onMenuClick, this);
+    }
+
+    protected UnbindMenuButton(): void {
+        const button = this._menuButton;
+        this._menuButton = null;
+        if (button && button.node && button.node.isValid) {
+            button.node.off('click', this.onMenuClick, this);
+        }
+    }
+
     protected onConfirmClick(): void {
         this.confirm();
+    }
+
+    protected onMenuClick(): void {
+        const actions = this.actions();
+        this.runAction(actions ? actions.OnMenu : null);
     }
 
     public get Type(): DialogType {
@@ -73,14 +100,6 @@ export class DialogView extends cc.Component implements IDialogView {
         this.SetCloseOnBackground(options.CloseOnBackground === true);
     }
 
-    public SetOnConfirm(callback: () => void): void {
-        this._onConfirm = callback;
-    }
-
-    public SetOnCloseRequest(callback: (onClosed?: () => void) => void): void {
-        this._onCloseRequest = callback;
-    }
-
     public SetCloseOnBackground(enabled: boolean): void {
         this._closeOnBackground = enabled;
     }
@@ -93,20 +112,14 @@ export class DialogView extends cc.Component implements IDialogView {
         return true;
     }
 
+    public SetAnimation(animation: IDialogAnimationConfig | null): void {
+        this._animation = animation;
+    }
+
     public Show(): void {
         this._handled = false;
         this.node.active = true;
-        if (this.mask) {
-            this.mask.opacity = 0;
-            cc.tween(this.mask).to(0.18, { opacity: this.maskOpacity }).start();
-        }
-        if (this.panel) {
-            this.panel.scale = 0.85;
-            this.panel.opacity = 0;
-            cc.tween(this.panel)
-                .to(0.22, { scale: 1, opacity: 255 }, { easing: 'backOut' })
-                .start();
-        }
+        AnimationUtil.ShowDialog(this.mask, this.panel, this.maskOpacity, this._animation);
     }
 
     public Hide(onHidden?: () => void): void {
@@ -116,27 +129,17 @@ export class DialogView extends cc.Component implements IDialogView {
             }
             return;
         }
-        if (this.panel) {
-            cc.tween(this.panel)
-                .to(0.12, { scale: 0.9, opacity: 0 }, { easing: 'quadIn' })
-                .call(() => {
-                    this.node.active = false;
-                    if (onHidden) {
-                        onHidden();
-                    }
-                })
-                .start();
-            return;
-        }
-        this.node.active = false;
-        if (onHidden) {
-            onHidden();
-        }
+        AnimationUtil.HideDialog(this.panel, this._animation, () => {
+            this.node.active = false;
+            if (onHidden) {
+                onHidden();
+            }
+        });
     }
 
     public Close(onClosed?: () => void): void {
-        if (this._onCloseRequest) {
-            this._onCloseRequest(onClosed);
+        if (this.node.hasEventListener(DialogView.CLOSE_REQUEST)) {
+            this.node.emit(DialogView.CLOSE_REQUEST, this, onClosed);
             return;
         }
         this.Hide(onClosed);
@@ -153,16 +156,24 @@ export class DialogView extends cc.Component implements IDialogView {
     }
 
     protected confirm(): void {
+        const actions = this.actions();
+        this.runAction(actions ? actions.OnConfirm : null);
+    }
+
+    protected runAction(callback: (() => void) | null): void {
         if (this._handled) {
             return;
         }
         this._handled = true;
-        const callback = this._onConfirm;
         this.Close(() => {
             if (callback) {
                 callback();
             }
         });
+    }
+
+    private actions(): IDialogActions | null {
+        return this.Options.Actions || null;
     }
 
     private onMaskClick(event: cc.Event.EventTouch): void {

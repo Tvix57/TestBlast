@@ -4,28 +4,13 @@ import { IGameInfo } from './GameSession';
 import { Seeds } from './Seeds';
 import { TileType } from './Tile';
 
-/** Готовая раскладка: паспорт матча (уровень/вариант поля/сид) + конфиг с числами уровня. */
+// См. docs/architecture/core/session/context-and-levels.md#ILevelSetup
 export interface ILevelSetup extends IGameInfo {
-    /** Конфиг игры с подставленной сложностью уровня. */
     Config: IGameConfig;
 }
 
-/**
- * Построитель уровней: (базовый сид, уровень, вариант поля) → конфиг + сид генератора.
- *
- * - В конфиге нет зашитого сида: `random.baseSeed = 0` означает «выбрать случайный
- *   базовый сид при запуске сессии». Он доступен как `BaseSeed`, поэтому любую
- *   раскладку можно воспроизвести, передав сид в конструктор.
- * - Сложность растёт по `levels.*`: больше цветов, выше цель, меньше ходов и времени.
- * - Сид раскладки — базовый сид плюс смещение уровня и варианта поля (см. `SeedFor`),
- *   поэтому у каждой раскладки своя последовательность `Random`.
- * - Формы поля приходят готовыми раскладками (`IFieldLayout[]`), которые строит
- *   `FieldLayout.FromConfig` после валидации конфигов: стандартная сетка или
- *   фигурные поля с заблокированными ячейками. Вариант выбирается номером
- *   `fieldVariant` по модулю количества раскладок.
- */
+// См. docs/architecture/core/session/context-and-levels.md#game-level-builder
 export class GameLevelBuilder {
-    /** Длина участка сидов, отведённого одному уровню: варианты поля не пересекаются. */
     private static readonly VARIANTS_PER_LEVEL: number = 1000;
 
     private _config: IGameConfig;
@@ -69,6 +54,7 @@ export class GameLevelBuilder {
     }
 
     private buildConfig(level: number, levels: ILevelsConfig, fieldVariant: number): IGameConfig {
+        const animation = this._config.animation;
         return {
             version: this._config.version,
             board: this.buildBoardConfig(level, levels, fieldVariant),
@@ -77,7 +63,13 @@ export class GameLevelBuilder {
             shuffle: { ...this._config.shuffle },
             random: this.buildRandomConfig(),
             levels: { ...levels },
-            animation: { ...this._config.animation }
+            animation: {
+                tiles: { ...animation.tiles },
+                blast: { ...animation.blast },
+                board: { ...animation.board },
+                hud: { ...animation.hud },
+                dialogs: { ...animation.dialogs }
+            }
         };
     }
 
@@ -104,7 +96,9 @@ export class GameLevelBuilder {
         return {
             targetScore: GameLevelBuilder.resolveTargetScore(match.targetScore, levels, level),
             movesLimit: GameLevelBuilder.resolveLimit(match.movesLimit, levels.movesPerLevel, levels.movesLimitMin, level),
-            timeLimitSeconds: GameLevelBuilder.resolveLimit(match.timeLimitSeconds, levels.timePerLevel, levels.timeLimitMinSeconds, level)
+            timeLimitSeconds: GameLevelBuilder.resolveLimit(match.timeLimitSeconds, levels.timePerLevel, levels.timeLimitMinSeconds, level),
+            targetMoves: match.targetMoves,
+            targetTime: match.targetTime
         };
     }
 
@@ -123,11 +117,14 @@ export class GameLevelBuilder {
     }
 
     private static resolveTargetScore(base: number, levels: ILevelsConfig, level: number): number {
+        if (base === undefined || base === null || base <= 0) {
+            return 0;
+        }
         return Math.max(1, base + (level - 1) * levels.targetScorePerLevel);
     }
 
     private static resolveLimit(base: number, perLevel: number, min: number, level: number): number {
-        if (base <= 0) {
+        if (base === undefined || base === null || base <= 0) {
             return 0;
         }
         return Math.max(min, base + (level - 1) * perLevel);

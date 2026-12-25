@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Публикует готовый артефакт docs/ в ветку GitHub Pages (по умолчанию build).
+ * Публикует готовый артефакт build/pages/ в ветку GitHub Pages (по умолчанию build).
  *
  * GitHub Pages в этом репозитории настроен на ветку `build`, её КОРЕНЬ.
- * Поэтому артефакт кладётся в корень ветки, а не в подпапку docs/:
+ * Поэтому артефакт кладётся в корень ветки, а не в подпапку build/pages/:
  * так https://<user>.github.io/<repo>/ сразу отдаёт index.html игры.
  *
  * История ветки сохраняется: новый коммит создаётся поверх текущего origin/<branch>,
- * содержимое полностью заменяется файлами из docs/ (старые файлы удаляются).
+ * содержимое полностью заменяется файлами из build/pages/ (старые файлы удаляются).
  * Рабочая копия и текущая ветка не затрагиваются — используется отдельный git-индекс.
  *
  * Имя ветки можно переопределить переменной PAGES_BRANCH.
@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const docsDir = path.join(root, 'docs');
+const pagesDir = path.join(root, 'build', 'pages');
 const gitDir = path.join(root, '.git');
 const branch = process.env.PAGES_BRANCH || 'build';
 
@@ -45,9 +45,9 @@ function pagesUrl() {
 
 async function main() {
     try {
-        await access(path.join(docsDir, 'index.html'));
+        await access(path.join(pagesDir, 'index.html'));
     } catch {
-        throw new Error('Нет docs/index.html. Сначала выполните "npm run pages:prepare".');
+        throw new Error('Нет build/pages/index.html. Сначала выполните "npm run pages:prepare".');
     }
 
     console.log(`Ветка Pages: ${branch}`);
@@ -61,12 +61,12 @@ async function main() {
     }
 
     const tmp = await mkdtemp(path.join(tmpdir(), 'pages-publish-'));
-    // Отдельный индекс и work-tree=docs дают дерево с путями от корня (index.html, assets/...).
-    const env = { GIT_DIR: gitDir, GIT_WORK_TREE: docsDir, GIT_INDEX_FILE: path.join(tmp, 'index') };
+    // Отдельный индекс и work-tree=build/pages дают дерево с путями от корня (index.html, assets/...).
+    const env = { GIT_DIR: gitDir, GIT_WORK_TREE: pagesDir, GIT_INDEX_FILE: path.join(tmp, 'index') };
 
     try {
         execFileSync('git', ['add', '-A', '-f', '.'], {
-            cwd: docsDir,
+            cwd: pagesDir,
             env: { ...process.env, ...env },
             stdio: ['ignore', 'pipe', 'pipe'],
         });

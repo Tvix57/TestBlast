@@ -13,7 +13,18 @@ module.exports = {
     collectCoverageFrom: [
         'assets/scripts/core/**/*.ts',
         'assets/scripts/game/layout/**/*.ts',
-        'assets/scripts/game/TileUtil.ts'
+        'assets/scripts/game/TileUtil.ts',
+        'assets/scripts/game/tile/**/*.ts',
+        'assets/scripts/game/controllers/TileStage.ts',
+        'assets/scripts/game/controllers/BoardController.ts',
+        'assets/scripts/game/controllers/BoardActivityMachine.ts',
+        'assets/scripts/game/controllers/MatchFlow.ts',
+        'assets/scripts/game/controllers/MatchTicker.ts',
+        'assets/scripts/game/controllers/MainSceneController.ts',
+        'assets/scripts/game/GameController.ts',
+        'assets/scripts/game/dialogs/DialogsController.ts',
+        'assets/scripts/game/ui/**/*.ts',
+        'assets/scripts/game/controllers/steps/**/*.ts'
     ],
     coverageDirectory: 'coverage',
     coverageReporters: ['text-summary', 'html'],

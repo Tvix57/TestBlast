@@ -1,13 +1,17 @@
 import { BoosterInventory } from '../../core/BoosterInventory';
-import { BoosterRules, BoosterType } from '../../core/BoosterRules';
-import { IBoostersView } from '../IBoostersView';
+import { BoosterType } from '../../core/BoosterRules';
+import { IBoosterConfig } from '../../core/Config';
+import { Dispatcher } from '../../core/Dispatcher';
 import { BoostersController } from '../controllers/BoostersController';
+import { IBoosterClickHandler } from '../events/MatchEvents';
+import { IBoostersView } from '../IBoostersView';
 import { NodeUtil } from '../ui/NodeUtil';
 import { BoosterButtonView } from './BoosterButtonView';
 
 const { ccclass, property } = cc._decorator;
 
 @ccclass
+// См. docs/architecture/game/hud.md#boosters-view
 export class BoostersView extends cc.Component implements IBoostersView {
     @property(cc.Prefab)
     public buttonPrefab: cc.Prefab | null = null;
@@ -17,20 +21,23 @@ export class BoostersView extends cc.Component implements IBoostersView {
 
     private _buttons: Map<BoosterType, BoosterButtonView> = new Map();
     private _controller: BoostersController | null = null;
-    private _clickHandler: (type: BoosterType) => void = null;
+    private _clicks: Dispatcher<IBoosterClickHandler> = new Dispatcher<IBoosterClickHandler>();
 
-    public SetClickHandler(handler: (type: BoosterType) => void): void {
-        this._clickHandler = handler;
+    public AddHandler(handler: IBoosterClickHandler): void {
+        this._clicks.AddObserver(handler);
     }
 
-    public Bind(inventory: BoosterInventory, rules: BoosterRules): void {
+    public RemoveHandler(handler: IBoosterClickHandler): void {
+        this._clicks.RemoveObserver(handler);
+    }
+
+    public Bind(inventory: BoosterInventory, boosters: IBoosterConfig[]): void {
         this.dispose();
         this.clearButtons();
         if (!this.buttonPrefab) {
             cc.error('BoostersView: не задан buttonPrefab');
             return;
         }
-        const boosters = rules.GetBoosters();
         const container = this.getContainer();
         boosters.forEach((booster) => {
             const node = cc.instantiate(this.buttonPrefab);
@@ -40,7 +47,8 @@ export class BoostersView extends cc.Component implements IBoostersView {
                 cc.error('BoostersView: в buttonPrefab нет BoosterButtonView');
                 return;
             }
-            view.Setup(booster.type, (type: BoosterType) => this.onButtonClick(type));
+            view.Setup(booster.type);
+            view.node.on(BoosterButtonView.CLICK, this.onButtonClick, this);
             this._buttons.set(booster.type, view);
         });
         this._controller = new BoostersController(this, inventory);
@@ -77,14 +85,15 @@ export class BoostersView extends cc.Component implements IBoostersView {
     }
 
     private onButtonClick(type: BoosterType): void {
-        if (this._clickHandler) {
-            this._clickHandler(type);
-        }
+        this._clicks.Post((handler) => handler.OnBoosterClick(type));
     }
 
     private clearButtons(): void {
         this._buttons.forEach((view) => {
             if (view) {
+                if (view.node && view.node.isValid) {
+                    view.node.off(BoosterButtonView.CLICK, this.onButtonClick, this);
+                }
                 NodeUtil.Destroy(view.node);
             }
         });

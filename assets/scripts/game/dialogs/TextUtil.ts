@@ -1,6 +1,24 @@
+import { GameMode } from '../../core/GameMode';
 import { GameSession } from '../../core/GameSession';
+import { MatchKind } from '../../core/MatchParts';
+import { GameModeOptions } from './GameModeOptions';
+import { MatchKindOptions } from './MatchKindOptions';
 
+// См. docs/architecture/game/dialogs.md#ITextOption
+export interface ITextOption {
+    Title: string;
+    Description: string;
+}
+
+// См. docs/architecture/game/dialogs.md#dialogs
 export class TextUtil {
+    public static MmSs(remainingSeconds: number): string {
+        const total = Math.max(0, Math.ceil(remainingSeconds));
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+    }
+
     public static Plural(count: number, one: string, few: string, many: string): string {
         const mod100 = Math.abs(count) % 100;
         const mod10 = mod100 % 10;
@@ -16,31 +34,60 @@ export class TextUtil {
         return many;
     }
 
-    public static BuildRules(game: GameSession): string {
-        const config = game.Config;
-        const match = config.match;
-        const limits: string[] = [];
-        if (match.movesLimit > 0) {
-            limits.push(match.movesLimit + ' ' + TextUtil.Plural(match.movesLimit, 'ход', 'хода', 'ходов'));
-        }
-        if (match.timeLimitSeconds > 0) {
-            limits.push(match.timeLimitSeconds + ' '
-                + TextUtil.Plural(match.timeLimitSeconds, 'секунда', 'секунды', 'секунд'));
-        }
-
+    public static BuildRules(game: GameSession, mode: GameMode = GameMode.Blast): string {
         const lines: string[] = [];
         lines.push('Уровень ' + game.Level + '.');
-        lines.push('Цель: ' + match.targetScore + ' очков.');
+        if (game.TargetScore > 0) {
+            lines.push('Цель: ' + game.TargetScore + ' очков.');
+        }
+
+        const limits = TextUtil.buildLimits(game);
         if (limits.length > 0) {
             lines.push('Лимиты: ' + limits.join(' и ') + '.');
         }
-        lines.push('Жмите на группу из ' + config.board.minGroupSize + '+ тайлов одного цвета.');
 
-        const spawnRules = (game.Rules.Config.superTiles && game.Rules.Config.superTiles.spawnRules) || [];
-        const minSuper = spawnRules.reduce((min, rule) => Math.min(min, rule.minGroupSize), Infinity);
-        if (isFinite(minSuper)) {
-            lines.push('Группа ' + minSuper + '+ оставляет супер-тайл.');
+        TextUtil.pushKindLine(game, lines);
+
+        const option = GameModeOptions.Find(mode);
+        if (option) {
+            option.Rules.Build(game).forEach((line) => lines.push(line));
         }
         return lines.join('\n');
+    }
+
+    public static BuildModeHint(options: ITextOption[]): string {
+        return TextUtil.buildHint('Выберите режим игры:', options);
+    }
+
+    public static BuildKindHint(options: ITextOption[]): string {
+        return TextUtil.buildHint('Вид матча:', options);
+    }
+
+    private static buildHint(header: string, options: ITextOption[]): string {
+        const lines: string[] = [header];
+        options.forEach((option) => {
+            lines.push('• ' + option.Title + ' — ' + option.Description);
+        });
+        return lines.join('\n');
+    }
+
+    private static pushKindLine(game: GameSession, lines: string[]): void {
+        const option = MatchKindOptions.Find(MatchKind.Endless);
+        if (game.IsEndless && option) {
+            lines.push(option.Title + ': ' + option.Description);
+        }
+    }
+
+    private static buildLimits(game: GameSession): string[] {
+        const match = game.MatchLimits;
+        const limits: string[] = [];
+        if (match.MovesLimit > 0) {
+            limits.push(match.MovesLimit + ' ' + TextUtil.Plural(match.MovesLimit, 'ход', 'хода', 'ходов'));
+        }
+        if (match.TimeLimitSeconds > 0) {
+            limits.push(match.TimeLimitSeconds + ' '
+                + TextUtil.Plural(match.TimeLimitSeconds, 'секунда', 'секунды', 'секунд'));
+        }
+        return limits;
     }
 }

@@ -1,7 +1,6 @@
-import { Random } from '../assets/scripts/core/Random';
 import { TileType } from '../assets/scripts/core/Tile';
 import {
-    checkerboard, countTiles, createBoard, fillColors, loadGameConfig, setBoard, withCells
+    countTiles, createBoard, fillColors, loadGameConfig
 } from './helpers';
 
 describe('Board: матрица поля', () => {
@@ -44,10 +43,12 @@ describe('Board: матрица поля', () => {
     });
 
     it('CreateRandomTile детерминирован при одинаковом сиде', () => {
-        const board = createBoard(config, 42);
-        const firstColors = new Array(20).fill('').map(() => board.CreateRandomTile().Type);
-        Random.Reset(42);
-        const secondColors = new Array(20).fill('').map(() => board.CreateRandomTile().Type);
+        const firstBoard = createBoard(config, 42);
+        const firstColors = new Array(20).fill('').map(() => firstBoard.CreateRandomTile().Type);
+
+        const secondBoard = createBoard(config, 42);
+        const secondColors = new Array(20).fill('').map(() => secondBoard.CreateRandomTile().Type);
+
         expect(firstColors).toEqual(secondColors);
     });
 
@@ -153,92 +154,3 @@ describe('Board: вероятность повтора цвета', () => {
     });
 });
 
-describe('Board: поиск группы', () => {
-    const config = loadGameConfig();
-
-    it('FindGroup собирает крест из 5 тайлов одного цвета', () => {
-        const board = createBoard(config);
-        setBoard(board, withCells(checkerboard(), [
-            [4, 4, 'B'], [3, 4, 'B'], [5, 4, 'B'], [4, 3, 'B'], [4, 5, 'B']
-        ]));
-        const group = board.FindGroup(4, 4);
-        expect(group).toHaveLength(5);
-        expect(group).toContainEqual(expect.objectContaining({ Row: 3, Col: 4 }));
-        expect(group).toContainEqual(expect.objectContaining({ Row: 5, Col: 4 }));
-    });
-
-    it('FindGroup на одиночном тайле возвращает одну клетку', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-        expect(board.FindGroup(4, 4)).toHaveLength(1);
-    });
-
-    it('FindGroup не смешивает разные цвета', () => {
-        const board = createBoard(config);
-        setBoard(board, withCells(checkerboard(), [
-            [0, 0, 'B'], [0, 1, 'B'], [1, 0, 'R'], [1, 1, 'R']
-        ]));
-        expect(board.FindGroup(0, 0)).toHaveLength(2);
-        expect(board.FindGroup(1, 0)).toHaveLength(2);
-    });
-
-    it('HasGroup учитывает minGroupSize', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-        expect(board.HasGroup(2)).toBe(false);
-        board.SetTile(0, 0, board.CreateTile(TileType.Red));
-        board.SetTile(0, 1, board.CreateTile(TileType.Red));
-        expect(board.HasGroup(2)).toBe(true);
-        expect(board.HasGroup(3)).toBe(false);
-        expect(board.FindFirstGroup(2).length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('FindGroup на пустой клетке и за границами возвращает пустой список', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-        board.SetTile(0, 0, null);
-
-        expect(board.FindGroup(0, 0)).toEqual([]);
-        expect(board.FindGroup(-1, 0)).toEqual([]);
-        expect(board.FindGroup(0, config.board.columns)).toEqual([]);
-    });
-
-    it('FindFirstGroup возвращает пустой список, если групп нужного размера нет', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-
-        expect(board.FindFirstGroup(config.board.minGroupSize)).toEqual([]);
-        expect(board.HasGroup(config.board.minGroupSize)).toBe(false);
-    });
-});
-
-describe('Board: доступность хода', () => {
-    const config = loadGameConfig();
-
-    it('HasClickableSuper различает супер-тайл и обычные цвета', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-
-        expect(board.HasClickableSuper()).toBe(false);
-
-        board.SetTile(0, 0, board.CreateTile(TileType.Bomb));
-
-        expect(board.HasClickableSuper()).toBe(true);
-        expect(board.HasAvailableMove(config.board.minGroupSize)).toBe(true);
-    });
-
-    it('HasAvailableMove учитывает и цветную группу', () => {
-        const board = createBoard(config);
-        setBoard(board, withCells(checkerboard(), [[4, 3, 'B'], [4, 4, 'B'], [4, 5, 'B']]));
-
-        expect(board.HasClickableSuper()).toBe(false);
-        expect(board.HasAvailableMove(config.board.minGroupSize)).toBe(true);
-    });
-
-    it('HasAvailableMove ложно на шахматке без групп и суперов', () => {
-        const board = createBoard(config);
-        setBoard(board, checkerboard());
-
-        expect(board.HasAvailableMove(config.board.minGroupSize)).toBe(false);
-    });
-});
